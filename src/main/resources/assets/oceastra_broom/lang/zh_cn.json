@@ -1,0 +1,53 @@
+{
+  "itemGroup.oceastra_broom": "Oceastra的扫帚",
+
+  "item.oceastra_broom.broom": "魔法扫帚",
+  "item.oceastra_broom.bell": "扫帚铃铛",
+  "item.oceastra_broom.marisa_pendant": "普通的挂件",
+  "item.oceastra_broom.marisa_pendant.tooltip_1": "本模型为《东方Project》的二次创作",
+  "item.oceastra_broom.marisa_pendant.tooltip_2": "原作：上海爱丽丝幻乐团（ZUN）",
+  "item.oceastra_broom.bell.tooltip.bound": "已绑定扫帚 UUID：%s",
+  "item.oceastra_broom.bell.tooltip.unbound": "§7未绑定任何扫帚",
+
+  "entity.oceastra_broom.broom": "魔法扫帚",
+
+  "gui.oceastra_broom.title": "扫帚设置",
+  "gui.oceastra_broom.hovermode": "悬停",
+  "gui.oceastra_broom.hovermode.NEVER": "从不",
+  "gui.oceastra_broom.hovermode.NEVER.tooltip": "从不悬停\n§7脱离扫帚后，扫帚自然下落",
+  "gui.oceastra_broom.hovermode.ALWAYS": "总是",
+  "gui.oceastra_broom.hovermode.ALWAYS.tooltip": "总是悬停\n§7脱离扫帚后，扫帚始终保持悬停",
+  "gui.oceastra_broom.hovermode.SMART": "智能",
+  "gui.oceastra_broom.hovermode.SMART.tooltip": "智能悬停\n§7脱离扫帚后，如果上方有玩家则保持悬停，否则自然下落\n额外功能：扫帚会跟随上方玩家",
+  "gui.oceastra_broom.sitmode": "坐姿",
+  "gui.oceastra_broom.sitmode.LEFT": "左侧坐",
+  "gui.oceastra_broom.sitmode.LEFT.tooltip": "左侧坐\n§7角色侧坐在扫帚左侧",
+  "gui.oceastra_broom.sitmode.RIGHT": "右侧坐",
+  "gui.oceastra_broom.sitmode.RIGHT.tooltip": "右侧坐\n§7角色侧坐在扫帚右侧",
+  "gui.oceastra_broom.sitmode.FRONT": "正坐",
+  "gui.oceastra_broom.sitmode.FRONT.tooltip": "正面跨坐\n§7角色跨坐在扫帚上",
+
+  "gui.oceastra_broom.effectmode": "特效",
+  "gui.oceastra_broom.effectmode.ALL_OFF": "关闭",
+  "gui.oceastra_broom.effectmode.ALL_OFF.tooltip": "全部关闭\n§7不显示任何粒子或拖尾特效",
+  "gui.oceastra_broom.effectmode.PARTICLES_ONLY": "仅粒子",
+  "gui.oceastra_broom.effectmode.PARTICLES_ONLY.tooltip": "仅粒子\n§7只显示粒子特效，不显示拖尾",
+  "gui.oceastra_broom.effectmode.TRAIL_ONLY": "仅拖尾",
+  "gui.oceastra_broom.effectmode.TRAIL_ONLY.tooltip": "仅拖尾\n§7只显示拖尾轨迹，不显示粒子",
+  "gui.oceastra_broom.effectmode.ALL_ON": "全部开启",
+  "gui.oceastra_broom.effectmode.ALL_ON.tooltip": "§7全部开启\n同时显示粒子和拖尾特效",
+
+  "key.categories.oceastra_broom": "Oceastra的扫帚",
+  "key.oceastra_broom.descend": "下降",
+  "key.oceastra_broom.ascend": "上升",
+  "key.oceastra_broom.dismount": "下车",
+  "key.oceastra_broom.menu": "打开扫帚菜单",
+  "key.oceastra_broom.broom_action": "召唤或回收扫帚",
+
+  "oceastra_broom.configuration.title": "Oceastra的扫帚 配置",
+  "oceastra_broom.configuration.section.oceastra_broom.common.toml.title": "魔法扫帚 配置",
+  "oceastra_broom.configuration.checkInterval": "智能悬停检测间隔",
+  "oceastra_broom.configuration.maxHorizontalSpeed": "最大水平速度（软上限）",
+  "oceastra_broom.configuration.accLinearFactor": "线性加速度系数",
+  "oceastra_broom.configuration.accAngularFactor": "角加速度系数"
+}

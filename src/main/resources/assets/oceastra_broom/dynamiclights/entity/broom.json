@@ -1,0 +1,8 @@
+{
+  "match": {
+    "type": "oceastra_broom:broom"
+  },
+  "luminance": {
+    "type": "oceastra_broom:lantern_pendant_light"
+  }
+}

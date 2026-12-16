@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "package": "com.oceastra.oceastra_broom.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "EntityMixin",
+    "PlayerMixin"
+  ],
+  "client": [
+    "ClientPacketListenerMixin",
+    "LivingEntityRendererMixin"
+  ],
+  "server": [
+
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

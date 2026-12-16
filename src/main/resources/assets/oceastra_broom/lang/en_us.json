@@ -1,0 +1,53 @@
+{
+  "itemGroup.oceastra_broom": "Oceastra's Broom",
+
+  "item.oceastra_broom.broom": "Magic Broom",
+  "item.oceastra_broom.bell": "Broom Bell",
+  "item.oceastra_broom.marisa_pendant": "The Ordinary Pendant",
+  "item.oceastra_broom.marisa_pendant.tooltip_1": "This model is a derivative work of \"Touhou Project\"",
+  "item.oceastra_broom.marisa_pendant.tooltip_2": "Original: Team Shanghai Alice (ZUN)",
+  "item.oceastra_broom.bell.tooltip.bound": "Bound Broom UUID: %s",
+  "item.oceastra_broom.bell.tooltip.unbound": "§7Not bound to any broom",
+
+  "entity.oceastra_broom.broom": "Magic Broom",
+
+  "gui.oceastra_broom.title": "Broom Settings",
+  "gui.oceastra_broom.hovermode": "Hover",
+  "gui.oceastra_broom.hovermode.NEVER": "Never",
+  "gui.oceastra_broom.hovermode.NEVER.tooltip": "Never Hover\n§7After dismounting, the broom falls naturally",
+  "gui.oceastra_broom.hovermode.ALWAYS": "Always",
+  "gui.oceastra_broom.hovermode.ALWAYS.tooltip": "Always Hover\n§7After dismounting, the broom stays hovering in place",
+  "gui.oceastra_broom.hovermode.SMART": "Smart",
+  "gui.oceastra_broom.hovermode.SMART.tooltip": "Smart Hover\n§7After dismounting, hovers if a player is above, otherwise falls naturally\nExtra: The broom follows the player above",
+  "gui.oceastra_broom.sitmode": "Position",
+  "gui.oceastra_broom.sitmode.LEFT": "Left Side",
+  "gui.oceastra_broom.sitmode.LEFT.tooltip": "Left Side\n§7Rider sits on the left side of the broom",
+  "gui.oceastra_broom.sitmode.RIGHT": "Right Side",
+  "gui.oceastra_broom.sitmode.RIGHT.tooltip": "Right Side\n§7Rider sits on the right side of the broom",
+  "gui.oceastra_broom.sitmode.FRONT": "Forward",
+  "gui.oceastra_broom.sitmode.FRONT.tooltip": "Forward\n§7Rider straddles the broom facing forward",
+
+  "gui.oceastra_broom.effectmode": "Effects",
+  "gui.oceastra_broom.effectmode.ALL_OFF": "Off",
+  "gui.oceastra_broom.effectmode.ALL_OFF.tooltip": "All Off\n§7No particles or trail effects displayed",
+  "gui.oceastra_broom.effectmode.PARTICLES_ONLY": "Particles",
+  "gui.oceastra_broom.effectmode.PARTICLES_ONLY.tooltip": "Particles Only\n§7Show particle effects, no trail",
+  "gui.oceastra_broom.effectmode.TRAIL_ONLY": "Trail",
+  "gui.oceastra_broom.effectmode.TRAIL_ONLY.tooltip": "Trail Only\n§7Show trail, no particle effects",
+  "gui.oceastra_broom.effectmode.ALL_ON": "All",
+  "gui.oceastra_broom.effectmode.ALL_ON.tooltip": "All On\n§7Show both particles and trail effects",
+
+  "key.categories.oceastra_broom": "Oceastra's Broom",
+  "key.oceastra_broom.descend": "Descend",
+  "key.oceastra_broom.ascend": "Ascend",
+  "key.oceastra_broom.dismount": "Dismount",
+  "key.oceastra_broom.menu": "Open Broom Menu",
+  "key.oceastra_broom.broom_action": "Summon or Recall Broom",
+
+  "oceastra_broom.configuration.title": "Oceastra's Broom Config",
+  "oceastra_broom.configuration.section.oceastra_broom.common.toml.title": "Magic Brooms Config",
+  "oceastra_broom.configuration.checkInterval": "Smart Hover Check Interval",
+  "oceastra_broom.configuration.maxHorizontalSpeed": "Max Horizontal Speed",
+  "oceastra_broom.configuration.accLinearFactor": "Linear Acceleration Factor",
+  "oceastra_broom.configuration.accAngularFactor": "Angular Acceleration Factor"
+}
