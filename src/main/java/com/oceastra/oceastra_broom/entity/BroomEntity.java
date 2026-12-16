@@ -1057,6 +1057,10 @@ public class BroomEntity extends Entity {
         }
     }
 
+    public boolean canUseNitrogen() {
+        return sprinting && nitrogen > maxNitrogen / 2D && tickCount - lastUseNitrogenTick > nitrogenCoolDown;
+    }
+
     private void updateNitrogen() {
         // 每tick扣除氮气 （目的是不漂移或者漂移的不够就消耗）
         this.nitrogen -= nitrogenWaste;
@@ -1072,6 +1076,9 @@ public class BroomEntity extends Entity {
             this.nitrogen += driftSpeed * driftSpeedToNitrogenEfficiency;
             if (this.nitrogen > maxNitrogen) {
                 this.nitrogen = maxNitrogen;
+            }
+            if (nitrogen == maxNitrogen && nitrogenO < maxNitrogen) {
+                lastFullNitrogenTick = tickCount;
             }
         }
     }
@@ -1134,10 +1141,12 @@ public class BroomEntity extends Entity {
     public double nitrogenO = 0d; // 用于渲染氮气槽GUI使用的上一物理帧氮气值
     public double nitrogen = 0d;
     protected int lastUseNitrogenTick = 0; // 上次使用氮气加速时间
+    public int lastFullNitrogenTick = -20;
     public static final int nitrogenCoolDown = 40; // 氮气加速冷却ticks
     public static final int nitrogenLasting = 20; // 氮气加速持续时间
     public static final double nitrogenWaste = 0.2D; // 每tick自动消耗氮气量
     public static final double maxNitrogen = 4.0D; // 最大氮气量 直接对应持续时间内总共能获得的速度
+
     public static final double driftSpeedToNitrogenEfficiency = 0.3D; // 侧滑速度转化为氮气的系数
 
     public static final double accForward = 0.06D;
@@ -1189,7 +1198,7 @@ public class BroomEntity extends Entity {
 
         if (defaultKeys.keySprint.isDown()) {
             // 使用氮气加速
-            if (this.sprinting && (this.nitrogen > maxNitrogen / 2D) && (this.tickCount - this.lastUseNitrogenTick > nitrogenCoolDown)) {
+            if (canUseNitrogen()) {
                 if (Minecraft.getInstance().player != null) {
                     Minecraft.getInstance().getSoundManager().play(new EjectingSoundInstance(Minecraft.getInstance().player));
                 }
