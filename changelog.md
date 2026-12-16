@@ -1,10 +1,19 @@
-# Changelog - v0.1.4
-### Added
-
+# Changelog - v0.1.4-alpha
+### Changed
+- The trail now starts inside the broom's bristles and follows the broom's rotation and bobbing.
+- The trail curves more smoothly through turns and tapers to a fine point.
 
 ### Fixed
 - The summon / recall key now works correctly
+- Reduced ripples in the trail's bright core and smoothed out jumps at both ends.
 
+### 调整
+- 拖尾起点移入帚穗内部，随扫帚旋转和上下浮动。
+- 转弯时拖尾曲线更平滑，末端逐渐收尖。
+
+### 修复
+- 修复了召唤／召回快捷键失效的问题。
+- 减少了拖尾亮芯的波纹，修复了头部闪现和尾尖跳动的问题。
 
 # Changelog - v0.1.3-alpha
 ### Added
