@@ -3,7 +3,6 @@ package com.oceastra.oceastra_broom.mixin;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.oceastra.oceastra_broom.entity.BroomEntity;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -22,15 +21,13 @@ public abstract class LivingEntityRendererMixin {
     public LivingEntityRendererMixin() {
     }
 
+    // 原版和 YSM 2.6.5 都通过这里旋转玩家身体。只施加一次扫帚倾角。
     @Inject(
-            method = {"render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"},
-            at = {@At(
-                    value = "INVOKE",
-                    target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V",
-                    ordinal = 1
-            )}
+            method = "setupRotations(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V",
+            at = @At("TAIL")
     )
-    public void render(LivingEntity entity, float entityYaw, float partialTicks, PoseStack matrixStack, MultiBufferSource buffer, int packedLight, CallbackInfo ci) {
+    private void oceastra_broom$applyRiderTilt(LivingEntity entity, PoseStack matrixStack, float bob,
+                                               float yBodyRot, float partialTicks, float scale, CallbackInfo ci) {
         Entity vehicle = entity.getVehicle();
         if (vehicle instanceof BroomEntity broom) {
 
