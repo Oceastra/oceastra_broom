@@ -11,7 +11,10 @@ import com.oceastra.oceastra_broom.compat.lambdynlights.LambDynLightsCompat;
 import com.oceastra.oceastra_broom.entity.BroomEntity;
 import com.oceastra.oceastra_broom.gui.BroomScreen;
 import com.oceastra.oceastra_broom.util.TrailManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.world.level.LevelAccessor;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
@@ -24,6 +27,8 @@ import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsE
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 import java.io.IOException;
 
@@ -94,11 +99,32 @@ public class ModClient {
         event.register(ModMenus.BROOM_MENU.get(), BroomScreen::new);
     }
 
+    // 单人游戏里也会收到集成服务端的事件，不能用服务端或旧世界的实体 ID 清理当前拖尾。
+    private static boolean isCurrentClientLevel(LevelAccessor level) {
+        return level instanceof ClientLevel && level == Minecraft.getInstance().level;
+    }
+
     // 清理拖尾
     @SubscribeEvent
     public static void onEntityLeave(EntityLeaveLevelEvent event) {
-        if (event.getEntity() instanceof BroomEntity) {
-            TrailManager.removeTrail(event.getEntity().getId());
+        if (event.getEntity() instanceof BroomEntity broom && isCurrentClientLevel(event.getLevel())) {
+            TrailManager.removeTrail(broom.getId());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelTick(LevelTickEvent.Post event) {
+        var level = event.getLevel();
+        // 每 20 物理帧把多余的轨迹清理掉，避免同一个 tick 内每次渲染都重复检查。
+        if (isCurrentClientLevel(level) && level.tickRateManager().runsNormally() && level.getGameTime() % 20 == 0) {
+            TrailManager.removeMissingBrooms(level);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (isCurrentClientLevel(event.getLevel())) {
+            TrailManager.removeAll();
         }
     }
 }

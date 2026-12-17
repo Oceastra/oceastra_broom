@@ -16,12 +16,12 @@ public class NitrogenBarOverlay {
     public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.getVehicle() instanceof BroomEntity broom)) return;
-        if (broom.nitrogen < BroomEntity.maxNitrogen * 0.2) return;
+        if (broom.nitrogen < BroomEntity.MAX_NITROGEN * 0.2) return;
 
         float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
         double charge = Mth.lerp(partialTick, broom.nitrogenO, broom.nitrogen);
-        int filled = Mth.clamp((int) Math.round(WIDTH * charge / BroomEntity.maxNitrogen), 0, WIDTH);
-        boolean full = broom.nitrogen >= BroomEntity.maxNitrogen;
+        int filled = Mth.clamp((int) Math.round(WIDTH * charge / BroomEntity.MAX_NITROGEN), 0, WIDTH);
+        boolean full = broom.nitrogen >= BroomEntity.MAX_NITROGEN;
         double time = broom.tickCount + (double) partialTick;
         int x = 14;
         int y = graphics.guiHeight() - 44;

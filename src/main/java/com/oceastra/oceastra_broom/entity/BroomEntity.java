@@ -7,7 +7,6 @@ import com.oceastra.oceastra_broom.client.particle.StarParticleOptions;
 import com.oceastra.oceastra_broom.client.render.BroomEntityRenderer;
 import com.oceastra.oceastra_broom.client.sound.EjectingSoundInstance;
 import com.oceastra.oceastra_broom.client.sound.FlyingSoundInstance;
-import com.oceastra.oceastra_broom.gui.BroomMenu;
 import com.oceastra.oceastra_broom.gui.BroomMenuProvider;
 import com.oceastra.oceastra_broom.item.BellItem;
 import com.oceastra.oceastra_broom.item.BroomItem;
@@ -19,8 +18,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -49,7 +46,6 @@ import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3d;
 
 import javax.annotation.Nullable;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -112,6 +108,9 @@ public class BroomEntity extends Entity {
     public static final EntityDataAccessor<ItemStack> DATA_CONTAINER_ITEM_0 = SynchedEntityData.defineId(BroomEntity.class, EntityDataSerializers.ITEM_STACK);
     public static final EntityDataAccessor<ItemStack> DATA_CONTAINER_ITEM_1 = SynchedEntityData.defineId(BroomEntity.class, EntityDataSerializers.ITEM_STACK);
     public static final EntityDataAccessor<ItemStack> DATA_CONTAINER_ITEM_2 = SynchedEntityData.defineId(BroomEntity.class, EntityDataSerializers.ITEM_STACK);
+    private static final List<EntityDataAccessor<ItemStack>> DATA_CONTAINER_ITEMS = List.of(
+            DATA_CONTAINER_ITEM_0, DATA_CONTAINER_ITEM_1, DATA_CONTAINER_ITEM_2);
+    public static final int STORED_CONTAINER_SIZE = DATA_CONTAINER_ITEMS.size();
 
     // 默认的模式
     public static final SitMode DEFAULT_CONTROL_MODE = SitMode.LEFT;
@@ -125,10 +124,9 @@ public class BroomEntity extends Entity {
         builder.define(DATA_FLOAT_MODE, DEFAULT_FLOAT_MODE.ordinal());
         builder.define(DATA_EFFECT_MODE, DEFAULT_EFFECT_MODE.ordinal());
         builder.define(DATA_PARTICLE_VOLUME, 0);
-        // 容器物品同步（扩容时在此添加）
-        builder.define(DATA_CONTAINER_ITEM_0, ItemStack.EMPTY);
-        builder.define(DATA_CONTAINER_ITEM_1, ItemStack.EMPTY);
-        builder.define(DATA_CONTAINER_ITEM_2, ItemStack.EMPTY);
+        for (var slot : DATA_CONTAINER_ITEMS) {
+            builder.define(slot, ItemStack.EMPTY);
+        }
     }
 
     // endregion
@@ -137,7 +135,6 @@ public class BroomEntity extends Entity {
 
     public BroomEntity(EntityType<? extends BroomEntity> type, Level level) {
         super(type, level);
-        Arrays.fill(this.containerItems, ItemStack.EMPTY);
     }
 
     public static BroomEntity createBroomEntity(ServerLevel level, ServerPlayer player, ItemStack stack, Vec3 pos) {
@@ -183,72 +180,67 @@ public class BroomEntity extends Entity {
     // region 模式与挂件读写
 
     public SitMode getSitMode() {
-        return SitMode.fromId(entityData.get(DATA_CONTROL_MODE));
+        return SitMode.fromId(this.entityData.get(DATA_CONTROL_MODE));
     }
 
     public void setSitMode(SitMode mode) {
-        entityData.set(DATA_CONTROL_MODE, mode.ordinal());
+        this.entityData.set(DATA_CONTROL_MODE, mode.ordinal());
     }
 
     public HoverMode getHoverMode() {
-        return HoverMode.fromId(entityData.get(DATA_FLOAT_MODE));
+        return HoverMode.fromId(this.entityData.get(DATA_FLOAT_MODE));
     }
 
     public void setHoverMode(HoverMode mode) {
-        entityData.set(DATA_FLOAT_MODE, mode.ordinal());
+        this.entityData.set(DATA_FLOAT_MODE, mode.ordinal());
         this.upperPlayers = null;
     }
 
     public EffectMode getEffectMode() {
-        return EffectMode.fromId(entityData.get(DATA_EFFECT_MODE));
+        return EffectMode.fromId(this.entityData.get(DATA_EFFECT_MODE));
     }
 
     public void setEffectMode(EffectMode mode) {
-        entityData.set(DATA_EFFECT_MODE, mode.ordinal());
+        this.entityData.set(DATA_EFFECT_MODE, mode.ordinal());
     }
 
     public void setParticleVolume(int volume) {
-        entityData.set(DATA_PARTICLE_VOLUME, volume);
+        this.entityData.set(DATA_PARTICLE_VOLUME, volume);
     }
 
     public int getParticleVolume() {
-        return entityData.get(DATA_PARTICLE_VOLUME);
+        return this.entityData.get(DATA_PARTICLE_VOLUME);
     }
 
-    // 容器物品数组（不做数据同步，只用于持久化）
-    private final ItemStack[] containerItems = new ItemStack[BroomMenu.CONTAINER_SIZE];
+    // 同步数据同时用于存档。菜单只开放第一个槽，旧扫帚的其他挂件也要跟着实体保存。
+    public int getContainerSize() {
+        return STORED_CONTAINER_SIZE;
+    }
 
-    /**
-     * 获取指定槽位的物品（从同步数据读取，客户端可用），索引越界返回 ItemStack.EMPTY
-     */
+    /** 获取指定槽位的物品（客户端可用），索引越界返回 ItemStack.EMPTY */
     public ItemStack getContainerItem(int index) {
-        return switch (index) {
-            case 0 -> entityData.get(DATA_CONTAINER_ITEM_0);
-            case 1 -> entityData.get(DATA_CONTAINER_ITEM_1);
-            case 2 -> entityData.get(DATA_CONTAINER_ITEM_2);
-            default -> ItemStack.EMPTY;
-        };
+        if (index < 0 || index >= this.getContainerSize()) return ItemStack.EMPTY;
+        return this.entityData.get(DATA_CONTAINER_ITEMS.get(index));
     }
 
-    /**
-     * 设置指定槽位的物品（同时写入持久化字段和同步数据），索引越界则忽略
-     */
+    /** 设置指定槽位的物品，索引越界则忽略 */
     public void setContainerItem(int index, ItemStack item) {
-        if (index < 0 || index >= this.containerItems.length) return;
-        ItemStack copy = item.copy();
-        this.containerItems[index] = copy;
-        switch (index) {
-            case 0 -> entityData.set(DATA_CONTAINER_ITEM_0, copy);
-            case 1 -> entityData.set(DATA_CONTAINER_ITEM_1, copy);
-            case 2 -> entityData.set(DATA_CONTAINER_ITEM_2, copy);
+        if (index < 0 || index >= this.getContainerSize()) return;
+        this.entityData.set(DATA_CONTAINER_ITEMS.get(index), item.copy());
+    }
+
+    private void loadContainerItems(ItemStack[] items) {
+        for (int i = 0; i < this.getContainerSize(); i++) {
+            this.setContainerItem(i, i < items.length ? items[i] : ItemStack.EMPTY);
         }
     }
 
-    /**
-     * 容器容量，与 BroomMenu.CONTAINER_SIZE 保持一致
-     */
-    public int getContainerSize() {
-        return this.containerItems.length;
+    private ItemStack[] getContainerItems() {
+        ItemStack[] items = new ItemStack[this.getContainerSize()];
+        for (int i = 0; i < items.length; i++) {
+            items[i] = this.getContainerItem(i);
+        }
+        return items;
     }
 
     // endregion
@@ -270,10 +262,7 @@ public class BroomEntity extends Entity {
         this.setEffectMode(BroomItem.getBroomEffectMode(stack));
         // 加载YRot 不要在这里加载YRot，只有通过快捷键召唤的才加载YRot
         // 加载容器物品
-        ItemStack[] items = BroomItem.getBroomContainerItems(this.level().registryAccess(), stack);
-        for (int i = 0; i < this.containerItems.length && i < items.length; i++) {
-            this.setContainerItem(i, items[i]);
-        }
+        this.loadContainerItems(BroomItem.getBroomContainerItems(this.registryAccess(), stack));
     }
 
     public ItemStack toItemStack() {
@@ -289,7 +278,7 @@ public class BroomEntity extends Entity {
         // 5. 写入当前YRot，用于快捷召唤之后不会乱转向
         BroomItem.setBroomYRot(stack, this.getYRot());
         // 6. 写入容器物品
-        BroomItem.setBroomContainerItems(this.level().registryAccess(), stack, this.containerItems);
+        BroomItem.setBroomContainerItems(this.registryAccess(), stack, this.getContainerItems());
 
         return stack;
     }
@@ -317,19 +306,7 @@ public class BroomEntity extends Entity {
             this.setParticleVolume(tag.getInt("ParticleVolume"));
         }
         // 容器物品（每个非空物品附带 Slot 索引，防止重载错位）
-        if (tag.contains("ContainerItems", Tag.TAG_LIST)) {
-            var list = tag.getList("ContainerItems", Tag.TAG_COMPOUND);
-            // 先清空所有槽位
-            Arrays.fill(this.containerItems, ItemStack.EMPTY);
-            for (int i = 0; i < list.size(); i++) {
-                CompoundTag slotTag = list.getCompound(i);
-                int slot = slotTag.getInt("Slot");
-                if (slot >= 0 && slot < this.containerItems.length) {
-                    slotTag.remove("Slot");
-                    this.setContainerItem(slot, ItemStack.parse(this.registryAccess(), slotTag).orElse(ItemStack.EMPTY));
-                }
-            }
-        }
+        this.loadContainerItems(BroomItem.readContainerItems(this.registryAccess(), tag));
     }
 
     @Override
@@ -339,16 +316,7 @@ public class BroomEntity extends Entity {
         tag.putInt("EffectMode", this.getEffectMode().ordinal());
         tag.putInt("ParticleVolume", this.getParticleVolume());
         // 容器物品（非空物品附带 Slot 索引，防止重载错位）
-        ListTag containerList = new ListTag();
-        for (int i = 0; i < this.containerItems.length; i++) {
-            ItemStack item = this.containerItems[i];
-            if (!item.isEmpty()) {
-                CompoundTag slotTag = (CompoundTag) item.save(this.registryAccess());
-                slotTag.putInt("Slot", i);
-                containerList.add(slotTag);
-            }
-        }
-        tag.put("ContainerItems", containerList);
+        BroomItem.writeContainerItems(this.registryAccess(), tag, this.getContainerItems());
     }
 
     // endregion
@@ -812,7 +780,7 @@ public class BroomEntity extends Entity {
             if (Math.abs(this.getZRot() - this.zRotO) > EPSILON
                     || Math.abs(this.pendantPitch - this.pendantPitchO) > EPSILON
                     || Math.abs(this.pendantRoll - this.pendantRollO) > EPSILON) {
-                PacketDistributor.sendToServer(new C2SBroomSyncPacket(this.getId(), this.getZRot(), this.pendantPitch, this.pendantRoll));
+                PacketDistributor.sendToServer(C2SBroomSyncPacket.fromBroom(this));
             }
         } else {
             // 由服务端操控 上面必没有玩家
@@ -935,60 +903,57 @@ public class BroomEntity extends Entity {
         if (this.level().isClientSide) {
             return;
         }
-        HoverMode mode = this.getHoverMode();
-        switch (mode) {
-            case NEVER -> {
-                this.falling();
-            }
+        switch (this.getHoverMode()) {
+            case NEVER -> this.falling();
             // 下车时由追踪器对齐一次位置，悬停期间无需反复发传送包。
             case ALWAYS -> this.setDeltaMovement(Vec3.ZERO);
-            case SMART -> {
-                // 如果距离地面只有一格则自然下落
-                if (!this.isAboveGround()) {
-                    this.upperPlayers = null;
-                    falling();
-                    return;
-                }
+            case SMART -> this.tickSmartHover();
+        }
+    }
 
-                int checkInterval = ClientConfigHolder.getCheckInterval();
-                if (this.tickCount % checkInterval == 0 || this.upperPlayers == null) {
-                    this.upperPlayers = this.getPlayersAbove();
-                }
-                // 使用缓存前先剔除掉无效的
-                this.upperPlayers.removeIf(p -> !p.isAlive() || !this.isPlayerAbove(p)); // 自定义快速检测
-                // 脚下碰撞需要精确的 Y。让追踪器统一校正，不能单独改某个客户端的解码基准。
-                if (this.tickCount % checkInterval == 0 && !this.upperPlayers.isEmpty()) {
-                    this.absoluteSyncRequested = true;
-                    for (Player player : this.upperPlayers) {
-                        if (player instanceof ServerPlayer serverPlayer) {
-                            if (serverPlayer.getBoundingBox().minY < this.getBoundingBox().maxY) {
-                                // 给玩家补偿一些高度使得不卡碰撞箱
-                                serverPlayer.setPos(
-                                        serverPlayer.getX(),
-                                        this.getBoundingBox().maxY + DISMOUNT_OFFSET,
-                                        serverPlayer.getZ()
-                                );
-                            }
-                        }
-                    }
-                }
+    private void tickSmartHover() {
+        // 如果距离地面只有一格则自然下落
+        if (!this.isAboveGround()) {
+            this.upperPlayers = null;
+            this.falling();
+            return;
+        }
 
-                if (this.upperPlayers.isEmpty()) {
-                    this.falling();
-                } else {
-                    if (this.upperPlayers.size() == 1) {
-                        // 在空中时跟随玩家；在地面上时保持静止
-                        Player player = this.upperPlayers.getFirst();
-                        double speedZ = (player.getZ() - this.getZ()) * FLOAT_FOLLOW_FACTOR;
-                        double speedX = (player.getX() - this.getX()) * FLOAT_FOLLOW_FACTOR;
-                        this.setDeltaMovement(speedX, 0d, speedZ);
-                        // 持续跟随时每 tick 检查位移，避免两步插值走完后停住等包。
-                        if (Math.abs(speedX) >= EPSILON || Math.abs(speedZ) >= EPSILON) {
-                            this.hasImpulse = true;
-                        }
-                    }
-                    // else {} 如果扫帚上面的玩家数量超过1个则依旧悬停不动
-                }
+        boolean checkThisTick = this.tickCount % ClientConfigHolder.getCheckInterval() == 0;
+        if (checkThisTick || this.upperPlayers == null) {
+            this.upperPlayers = this.getPlayersAbove();
+        }
+        // 使用缓存前先剔除掉无效的
+        this.upperPlayers.removeIf(p -> !p.isAlive() || !this.isPlayerAbove(p));
+        if (this.upperPlayers.isEmpty()) {
+            this.falling();
+            return;
+        }
+
+        if (checkThisTick) {
+            this.alignPlayersAbove();
+        }
+        // 如果扫帚上面的玩家数量超过 1 个则维持原来的悬浮状态，不跟随其中任何一人。
+        if (this.upperPlayers.size() != 1) return;
+
+        Player player = this.upperPlayers.getFirst();
+        double speedX = (player.getX() - this.getX()) * FLOAT_FOLLOW_FACTOR;
+        double speedZ = (player.getZ() - this.getZ()) * FLOAT_FOLLOW_FACTOR;
+        this.setDeltaMovement(speedX, 0d, speedZ);
+        // 持续跟随时每 tick 检查位移，避免两步插值走完后停住等包。
+        if (Math.abs(speedX) >= EPSILON || Math.abs(speedZ) >= EPSILON) {
+            this.hasImpulse = true;
+        }
+    }
+
+    private void alignPlayersAbove() {
+        // 脚下碰撞需要精确的 Y。让追踪器统一校正，不能单独改某个客户端的解码基准。
+        this.absoluteSyncRequested = true;
+        double topY = this.getBoundingBox().maxY;
+        for (Player player : this.upperPlayers) {
+            if (player instanceof ServerPlayer && player.getBoundingBox().minY < topY) {
+                // 给玩家补偿一些高度使得不卡碰撞箱
+                player.setPos(player.getX(), topY + DISMOUNT_OFFSET, player.getZ());
             }
         }
     }
@@ -1035,14 +1000,15 @@ public class BroomEntity extends Entity {
     public double nitrogen = 0d;
     protected int lastUseNitrogenTick = 0; // 上次使用氮气加速时间
     public int lastFullNitrogenTick = -20;
-    public static final int nitrogenCoolDown = 40; // 氮气加速冷却ticks
-    public static final int nitrogenLasting = 20; // 氮气加速持续时间
-    public static final double nitrogenWaste = 0.2D; // 每tick自动消耗氮气量
-    public static final double maxNitrogen = 4.0D; // 最大氮气量 直接对应持续时间内总共能获得的速度
-    public static final double driftSpeedToNitrogenEfficiency = 0.3D; // 侧滑速度转化为氮气的系数
+    public static final int NITROGEN_COOLDOWN_TICKS = 40; // 氮气加速冷却ticks
+    public static final int NITROGEN_DURATION_TICKS = 20; // 氮气加速持续时间
+    public static final double NITROGEN_DRAIN_PER_TICK = 0.2D; // 每tick自动消耗氮气量
+    public static final double MAX_NITROGEN = 4.0D; // 最大氮气量 直接对应持续时间内总共能获得的速度
+    public static final double DRIFT_TO_NITROGEN_FACTOR = 0.3D; // 侧滑速度转化为氮气的系数
 
     public boolean canUseNitrogen() {
-        return sprinting && nitrogen > maxNitrogen / 2D && tickCount - lastUseNitrogenTick > nitrogenCoolDown;
+        return this.sprinting && this.nitrogen > MAX_NITROGEN / 2D
+                && this.tickCount - this.lastUseNitrogenTick > NITROGEN_COOLDOWN_TICKS;
     }
 
     @OnlyIn(Dist.CLIENT)
@@ -1055,13 +1021,13 @@ public class BroomEntity extends Entity {
             minecraft.getSoundManager().play(new EjectingSoundInstance(minecraft.player));
         }
         this.lastUseNitrogenTick = this.tickCount;
-        this.ejectingNitrogen = this.nitrogen / (double) nitrogenLasting;
+        this.ejectingNitrogen = this.nitrogen / (double) NITROGEN_DURATION_TICKS;
         this.nitrogen = 0d;
     }
 
     private void updateNitrogen() {
         // 每tick扣除氮气 （目的是不漂移或者漂移的不够就消耗）
-        this.nitrogen -= nitrogenWaste;
+        this.nitrogen -= NITROGEN_DRAIN_PER_TICK;
         if (this.nitrogen < EPSILON) this.nitrogen = 0;
 
         // 只有已经在冲刺状态，并且没有正在释放氮气才获得氮气
@@ -1071,12 +1037,12 @@ public class BroomEntity extends Entity {
             double speedX = this.getDeltaMovement().x();
             double yaw = Math.toRadians(this.getYRot());
             double driftSpeed = Math.abs(Math.sin(yaw) * speedZ + Math.cos(yaw) * speedX);
-            this.nitrogen += driftSpeed * driftSpeedToNitrogenEfficiency;
-            if (this.nitrogen > maxNitrogen) {
-                this.nitrogen = maxNitrogen;
+            this.nitrogen += driftSpeed * DRIFT_TO_NITROGEN_FACTOR;
+            if (this.nitrogen > MAX_NITROGEN) {
+                this.nitrogen = MAX_NITROGEN;
             }
-            if (nitrogen == maxNitrogen && nitrogenO < maxNitrogen) {
-                lastFullNitrogenTick = tickCount;
+            if (this.nitrogen == MAX_NITROGEN && this.nitrogenO < MAX_NITROGEN) {
+                this.lastFullNitrogenTick = this.tickCount;
             }
         }
     }
@@ -1092,23 +1058,23 @@ public class BroomEntity extends Entity {
     // 用于保持冲刺
     public boolean sprinting = false;
 
-    public static final double accForward = 0.06D;
-    public static final double accBackward = 0.03D;
-    public static final double accLateral = 0.03D; // 侧方平移加速度
-    public static final double accRotation = 1.5D; // 转向角加速度
-    public static final double accVertical = 0.06D;
-    public static final double sprintingAccVertical = 0.12D; // 冲刺状态下的垂直速度
+    public static final double ACC_FORWARD = 0.06D;
+    public static final double ACC_BACKWARD = 0.03D;
+    public static final double ACC_LATERAL = 0.03D; // 侧方平移加速度
+    public static final double ACC_ROTATION = 1.5D; // 转向角加速度
+    public static final double ACC_VERTICAL = 0.06D;
+    public static final double SPRINTING_ACC_VERTICAL = 0.12D; // 冲刺状态下的垂直速度
     // 默认阻尼 因为冲刺键会减小阻尼
-    public static final double defaultFrictionHorizontal = 0.9D;
-    public static final double defaultFrictionYRot = 0.9D;
+    public static final double DEFAULT_HORIZONTAL_FRICTION = 0.9D;
+    public static final double DEFAULT_YAW_FRICTION = 0.9D;
     // 加速时 飘移用的阻尼系数
-    public static final double sprintingFrictionHorizontal = 0.98D;
-    public static final double sprintingFrictionYRot = 0.96D;
+    public static final double SPRINTING_HORIZONTAL_FRICTION = 0.98D;
+    public static final double SPRINTING_YAW_FRICTION = 0.96D;
     // 旋转方向的阻尼
-    public static final double frictionXZRot = 0.8D;
-    public static final double frictionVertical = 0.9D;
+    public static final double PITCH_ROLL_FRICTION = 0.8D;
+    public static final double VERTICAL_FRICTION = 0.9D;
     // 俯仰、滚转恢复系数
-    public static final double xzRotRecover = 0.75D;
+    public static final double PITCH_ROLL_RECOVERY = 0.75D;
     // 水平速度系数因子
     public static double horizontalSpeedFactor = 1.2D;
 
@@ -1121,19 +1087,19 @@ public class BroomEntity extends Entity {
         double speedX = this.getDeltaMovement().x();
         double speedZ = this.getDeltaMovement().z();
 
-        speedY *= frictionVertical;
-        if (sprinting) {
-            speedX *= sprintingFrictionHorizontal;
-            speedZ *= sprintingFrictionHorizontal;
-            this.deltaYRot *= sprintingFrictionYRot;
+        speedY *= VERTICAL_FRICTION;
+        if (this.sprinting) {
+            speedX *= SPRINTING_HORIZONTAL_FRICTION;
+            speedZ *= SPRINTING_HORIZONTAL_FRICTION;
+            this.deltaYRot *= SPRINTING_YAW_FRICTION;
         } else {
-            speedX *= defaultFrictionHorizontal;
-            speedZ *= defaultFrictionHorizontal;
-            this.deltaYRot *= defaultFrictionYRot;
+            speedX *= DEFAULT_HORIZONTAL_FRICTION;
+            speedZ *= DEFAULT_HORIZONTAL_FRICTION;
+            this.deltaYRot *= DEFAULT_YAW_FRICTION;
         }
 
-        this.deltaXRot *= frictionXZRot;
-        this.deltaZRot *= frictionXZRot;
+        this.deltaXRot *= PITCH_ROLL_FRICTION;
+        this.deltaZRot *= PITCH_ROLL_FRICTION;
 
         // 使极小的速度归零
         if (Math.abs(speedX) < EPSILON) speedX = 0d;
@@ -1147,14 +1113,14 @@ public class BroomEntity extends Entity {
         double speedHorizontal2 = speedX * speedX + speedZ * speedZ;
         double maxSpeed = getMaxHorizontalSpeed();
         if (speedHorizontal2 > maxSpeed * maxSpeed) {
-            speedX *= defaultFrictionHorizontal;
-            speedZ *= defaultFrictionHorizontal;
+            speedX *= DEFAULT_HORIZONTAL_FRICTION;
+            speedZ *= DEFAULT_HORIZONTAL_FRICTION;
         }
 
         this.setDeltaMovement(speedX, speedY, speedZ);
         this.setYRot((float) (this.getYRot() + this.deltaYRot) % 360f);
-        this.setXRot((float) ((this.getXRot() + this.deltaXRot) * xzRotRecover) % 360f);
-        this.setZRot((float) ((this.getZRot() + this.deltaZRot) * xzRotRecover) % 360f);
+        this.setXRot((float) ((this.getXRot() + this.deltaXRot) * PITCH_ROLL_RECOVERY) % 360f);
+        this.setZRot((float) ((this.getZRot() + this.deltaZRot) * PITCH_ROLL_RECOVERY) % 360f);
 
         // 这里直接加上 hoverSpeedY
         this.move(MoverType.SELF, this.getDeltaMovement().add(0, this.hoverSpeedY, 0));
@@ -1230,42 +1196,34 @@ public class BroomEntity extends Entity {
             hasHorizontalInputThisTick = true;
         }
         if (defaultKeys.keyUp.isDown()) {
-            this.addForwardSpeed(accForward * accLinearFactor);
+            this.addForwardSpeed(ACC_FORWARD * accLinearFactor);
             hasHorizontalInputThisTick = true;
         }
         if (defaultKeys.keyDown.isDown()) {
-            this.addForwardSpeed(-accBackward * accLinearFactor);
+            this.addForwardSpeed(-ACC_BACKWARD * accLinearFactor);
             hasHorizontalInputThisTick = true;
         }
+        // 左右同时按下时仍分别施加转向带来的前向加速度。
+        double turnAcceleration = ACC_ROTATION * accAngularFactor;
         if (defaultKeys.keyLeft.isDown()) {
-            this.deltaYRot -= accRotation * accAngularFactor;
-            this.deltaZRot -= accRotation * accAngularFactor;
-            this.addForwardSpeed((accRotation / 80D) * accLinearFactor);
+            this.applySteering(-turnAcceleration, accLinearFactor);
             hasHorizontalInputThisTick = true;
         }
         if (defaultKeys.keyRight.isDown()) {
-            this.deltaYRot += accRotation * accAngularFactor;
-            this.deltaZRot += accRotation * accAngularFactor;
-            this.addForwardSpeed((accRotation / 80D) * accLinearFactor);
+            this.applySteering(turnAcceleration, accLinearFactor);
             hasHorizontalInputThisTick = true;
         }
+
+        // 先按当前冲刺状态处理升降，再判断这一 tick 是否结束冲刺。
+        double verticalAcceleration = (this.sprinting ? SPRINTING_ACC_VERTICAL : ACC_VERTICAL) * accLinearFactor;
+        double pitchAcceleration = this.sprinting ? turnAcceleration : (ACC_ROTATION / 1.5D) * accAngularFactor;
         if (ModKeys.keyAscend.isDown()) {
-            if (this.sprinting) {
-                this.addVerticalSpeed(sprintingAccVertical * accLinearFactor);
-                this.deltaXRot -= accRotation * accAngularFactor;
-            } else {
-                this.addVerticalSpeed(accVertical * accLinearFactor);
-                this.deltaXRot -= (accRotation / 1.5D) * accAngularFactor;
-            }
+            this.addVerticalSpeed(verticalAcceleration);
+            this.deltaXRot -= pitchAcceleration;
         }
         if (ModKeys.keyDescend.isDown()) {
-            if (this.sprinting) {
-                this.addVerticalSpeed(-sprintingAccVertical * accLinearFactor);
-                this.deltaXRot += accRotation * accAngularFactor;
-            } else {
-                this.addVerticalSpeed(-accVertical * accLinearFactor);
-                this.deltaXRot += (accRotation / 1.5D) * accAngularFactor;
-            }
+            this.addVerticalSpeed(-verticalAcceleration);
+            this.deltaXRot += pitchAcceleration;
         }
         if (!hasHorizontalInputThisTick) {
             this.sprinting = false;
@@ -1273,12 +1231,18 @@ public class BroomEntity extends Entity {
         // 正在氮气加速
         if (this.ejectingNitrogen > 0) {
             this.addForwardSpeed(this.ejectingNitrogen);
-            if (this.tickCount - this.lastUseNitrogenTick > nitrogenLasting) {
+            if (this.tickCount - this.lastUseNitrogenTick > NITROGEN_DURATION_TICKS) {
                 this.ejectingNitrogen = 0d;
             }
         }
 
         this.updateGroundHover();
+    }
+
+    private void applySteering(double turnAcceleration, double accLinearFactor) {
+        this.deltaYRot += turnAcceleration;
+        this.deltaZRot += turnAcceleration;
+        this.addForwardSpeed((ACC_ROTATION / 80D) * accLinearFactor);
     }
 
     private void addForwardSpeed(double acc) {

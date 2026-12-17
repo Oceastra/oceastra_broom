@@ -15,13 +15,18 @@ public record C2SBroomSyncPacket(int entityId, float zRot, float pendantRoll, fl
     public static final CustomPacketPayload.Type<C2SBroomSyncPacket> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "c2s_broom_sync"));
 
+    // 保留旧版实际发出的顺序。C2S 先侧倾再俯仰，S2C 先俯仰再侧倾。
     public static final StreamCodec<ByteBuf, C2SBroomSyncPacket> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.INT, C2SBroomSyncPacket::entityId,
             ByteBufCodecs.FLOAT, C2SBroomSyncPacket::zRot,
-            ByteBufCodecs.FLOAT, C2SBroomSyncPacket::pendantPitch,
             ByteBufCodecs.FLOAT, C2SBroomSyncPacket::pendantRoll,
-            C2SBroomSyncPacket::new                                 // 构造方法引用
+            ByteBufCodecs.FLOAT, C2SBroomSyncPacket::pendantPitch,
+            C2SBroomSyncPacket::new
     );
+
+    public static C2SBroomSyncPacket fromBroom(BroomEntity broom) {
+        return new C2SBroomSyncPacket(broom.getId(), broom.getZRot(), broom.pendantRoll, broom.pendantPitch);
+    }
 
     @Override
     public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {

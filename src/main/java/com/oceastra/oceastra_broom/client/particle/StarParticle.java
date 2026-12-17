@@ -38,9 +38,9 @@ public class StarParticle extends TextureSheetParticle {
         this.oRoll = this.roll;
         super.tick();
 
-        this.xd *= BroomEntity.defaultFrictionHorizontal;
-        this.zd *= BroomEntity.defaultFrictionHorizontal;
-        this.yd *= BroomEntity.frictionVertical;
+        this.xd *= BroomEntity.DEFAULT_HORIZONTAL_FRICTION;
+        this.zd *= BroomEntity.DEFAULT_HORIZONTAL_FRICTION;
+        this.yd *= BroomEntity.VERTICAL_FRICTION;
 
         float t = (float) this.age / (this.lifetime / 4f);
         if (t < 1f) {   // 还没变到最大

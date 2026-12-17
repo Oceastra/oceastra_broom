@@ -105,38 +105,47 @@ public class BroomItem extends Item {
     // === 容器物品存取（数组形式） ===
     private static final String KEY_CONTAINER_ITEMS = "ContainerItems";
 
-    /** 读取容器物品，按 Slot 索引还原到对应位置。 */
     public static ItemStack[] getBroomContainerItems(RegistryAccess registryAccess, ItemStack stack) {
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        ItemStack[] items = new ItemStack[3]; // 物品数据读取 3 个槽位，当前菜单只开放第 1 个
+        return readContainerItems(registryAccess, tag);
+    }
+
+    public static void setBroomContainerItems(RegistryAccess registryAccess, ItemStack stack, ItemStack[] items) {
+        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        writeContainerItems(registryAccess, tag, items);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    /** 读取容器物品，按 Slot 索引还原到对应位置。 */
+    public static ItemStack[] readContainerItems(RegistryAccess registryAccess, CompoundTag tag) {
+        ItemStack[] items = new ItemStack[BroomEntity.STORED_CONTAINER_SIZE];
         Arrays.fill(items, ItemStack.EMPTY);
-        if (tag.contains(KEY_CONTAINER_ITEMS, Tag.TAG_LIST)) {
-            ListTag list = tag.getList(KEY_CONTAINER_ITEMS, Tag.TAG_COMPOUND);
-            for (int i = 0; i < list.size(); i++) {
-                CompoundTag slotTag = list.getCompound(i);
-                int slot = slotTag.getInt("Slot");
-                if (slot >= 0 && slot < items.length) {
-                    slotTag.remove("Slot");
-                    items[slot] = ItemStack.parse(registryAccess, slotTag).orElse(ItemStack.EMPTY);
-                }
+        ListTag list = tag.getList(KEY_CONTAINER_ITEMS, Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag slotTag = list.getCompound(i);
+            int slot = slotTag.getInt("Slot");
+            if (slot >= 0 && slot < items.length) {
+                // 同原版 ContainerHelper.loadAllItems，解析时不用移除 Slot。
+                items[slot] = ItemStack.parse(registryAccess, slotTag).orElse(ItemStack.EMPTY);
             }
         }
         return items;
     }
 
-    /** 写入容器物品（非空物品附带 Slot 索引，防止重载错位） */
-    public static void setBroomContainerItems(RegistryAccess registryAccess, ItemStack stack, ItemStack[] items) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        ListTag list = new ListTag();
+    /** 从第 0 槽开始写入容器物品（非空物品附带 Slot 索引，防止重载错位） */
+    public static void writeContainerItems(RegistryAccess registryAccess, CompoundTag tag, ItemStack[] items) {
+        ListTag list = tag.getList(KEY_CONTAINER_ITEMS, Tag.TAG_COMPOUND);
+        // 菜单只传入开放的槽位。先清掉这些槽位的旧物品，保留其余挂件的原始数据。
+        list.removeIf(entry -> ((CompoundTag) entry).getInt("Slot") < items.length);
+        int insertAt = 0;
         for (int i = 0; i < items.length; i++) {
             if (!items[i].isEmpty()) {
                 CompoundTag slotTag = (CompoundTag) items[i].save(registryAccess);
                 slotTag.putInt("Slot", i);
-                list.add(slotTag);
+                list.add(insertAt++, slotTag);
             }
         }
         tag.put(KEY_CONTAINER_ITEMS, list);
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
 
     @Override

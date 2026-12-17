@@ -1,7 +1,6 @@
 package com.oceastra.oceastra_broom.gui;
 
 import com.oceastra.oceastra_broom.entity.BroomEntity;
-import com.oceastra.oceastra_broom.item.BroomItem;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.MenuProvider;
@@ -42,27 +41,11 @@ public class BroomMenuProvider implements MenuProvider {
 
     @Override
     public void writeClientSideData(@NotNull AbstractContainerMenu menu, @NotNull RegistryFriendlyByteBuf buf) {
-        // 可以直接用 blockEntity 写，也可以转型 menu
-        BroomEntity.SitMode sitMode = BroomEntity.DEFAULT_CONTROL_MODE;
-        BroomEntity.HoverMode hoverMode = BroomEntity.DEFAULT_FLOAT_MODE;
-        if(this.broomEntity != null) {
-            sitMode = this.broomEntity.getSitMode();
-            hoverMode = this.broomEntity.getHoverMode();
-        }
-        if(this.broomItem != null) {
-            sitMode = BroomItem.getBroomSitMode(this.broomItem);
-            hoverMode = BroomItem.getBroomHoverMode(this.broomItem);
-        }
-
-        BroomEntity.EffectMode effectMode = BroomEntity.DEFAULT_EFFECT_MODE;
-        if (this.broomEntity != null) {
-            effectMode = this.broomEntity.getEffectMode();
-        }
-
-        // 要和客户端Menu构造函数对应着来
+        // 直接用服务端菜单加载好的模式，顺序要和客户端 Menu 构造函数对应着来
+        BroomMenu broomMenu = (BroomMenu) menu;
         buf.writeByte(this.slotIndex); // 必须为第一个
-        buf.writeByte(sitMode.ordinal());
-        buf.writeByte(hoverMode.ordinal());
-        buf.writeByte(effectMode.ordinal());
+        buf.writeByte(broomMenu.currentSitMode.ordinal());
+        buf.writeByte(broomMenu.currentHoverMode.ordinal());
+        buf.writeByte(broomMenu.currentEffectMode.ordinal());
     }
 }

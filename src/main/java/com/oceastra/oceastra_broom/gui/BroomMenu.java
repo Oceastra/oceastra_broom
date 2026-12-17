@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class BroomMenu extends AbstractContainerMenu {
 
-    /** 容器槽位数量 —— 当前仅保留 1 个挂件槽，扩容时需同步检查实体和物品的读写。 */
+    /** 菜单当前只开放 1 个挂件槽，存档容量见 {@link BroomEntity#STORED_CONTAINER_SIZE}。 */
     public static final int CONTAINER_SIZE = 1;
 
     private final Container container;
@@ -37,7 +37,9 @@ public class BroomMenu extends AbstractContainerMenu {
         if (this.broomItemStack != null) {
             BroomItem.setBroomSitMode(this.broomItemStack, mode);
         }
+        this.currentSitMode = mode;
     }
+
     public void setHoverMode(BroomEntity.HoverMode mode) {
         if (this.broomEntity != null) {
             this.broomEntity.setHoverMode(mode);
@@ -45,7 +47,9 @@ public class BroomMenu extends AbstractContainerMenu {
         if (this.broomItemStack != null) {
             BroomItem.setBroomHoverMode(this.broomItemStack, mode);
         }
+        this.currentHoverMode = mode;
     }
+
     public void setEffectMode(BroomEntity.EffectMode mode) {
         if (this.broomEntity != null) {
             this.broomEntity.setEffectMode(mode);
@@ -76,7 +80,7 @@ public class BroomMenu extends AbstractContainerMenu {
         this.broomItemStack = broomItemStack;
         this.broomEntity = broomEntity;
 
-        // 从数据源加载容器物品到槽位
+        // 从数据源加载模式和容器物品
         loadContainerFromSource(playerInventory);
 
         // 让容器知道有玩家在查看它
@@ -111,18 +115,19 @@ public class BroomMenu extends AbstractContainerMenu {
     public BroomMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buf) {
         this(containerId, playerInventory, null, null, buf.readByte());
 
-        this.currentSitMode = BroomEntity.SitMode.values()[buf.readByte()];
-        this.currentHoverMode = BroomEntity.HoverMode.values()[buf.readByte()];
-        this.currentEffectMode = BroomEntity.EffectMode.values()[buf.readByte()];
+        this.currentSitMode = BroomEntity.SitMode.fromId(buf.readByte());
+        this.currentHoverMode = BroomEntity.HoverMode.fromId(buf.readByte());
+        this.currentEffectMode = BroomEntity.EffectMode.fromId(buf.readByte());
     }
 
     // ==================== 数据存取 ====================
 
-    /** 从绑定源（Entity 或 ItemStack）加载容器物品 */
+    /** 从绑定源（Entity 或 ItemStack）加载模式和容器物品 */
     private void loadContainerFromSource(Inventory playerInventory) {
         if (broomEntity != null) {
             this.currentSitMode = broomEntity.getSitMode();
             this.currentHoverMode = broomEntity.getHoverMode();
+            this.currentEffectMode = broomEntity.getEffectMode();
             int size = broomEntity.getContainerSize();
             for (int i = 0; i < CONTAINER_SIZE && i < size; i++) {
                 this.container.setItem(i, broomEntity.getContainerItem(i).copy());
@@ -130,6 +135,7 @@ public class BroomMenu extends AbstractContainerMenu {
         } else if (broomItemStack != null) {
             this.currentSitMode = BroomItem.getBroomSitMode(broomItemStack);
             this.currentHoverMode = BroomItem.getBroomHoverMode(broomItemStack);
+            this.currentEffectMode = BroomItem.getBroomEffectMode(broomItemStack);
             ItemStack[] items = BroomItem.getBroomContainerItems(
                     playerInventory.player.level().registryAccess(), broomItemStack);
             for (int i = 0; i < CONTAINER_SIZE && i < items.length; i++) {

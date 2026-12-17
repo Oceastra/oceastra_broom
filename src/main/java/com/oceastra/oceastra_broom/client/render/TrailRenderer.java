@@ -5,7 +5,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.oceastra.oceastra_broom.ModMain;
 import com.oceastra.oceastra_broom.ModShaders;
-import com.oceastra.oceastra_broom.entity.BroomEntity;
 import com.oceastra.oceastra_broom.util.TrailManager;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -17,8 +16,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3f;
-
-import java.util.ArrayList;
 
 @EventBusSubscriber(modid = ModMain.MODID, value = Dist.CLIENT)
 public class TrailRenderer {
@@ -58,26 +55,11 @@ public class TrailRenderer {
 
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
 
-        var trails = TrailManager.getTrails();
-
-        if (mc.level.getGameTime() % 20 == 0) {
-            // 每20物理帧把多余的轨迹清理掉
-            var toRemove = new ArrayList<Integer>();
-            for (var entry : trails.entrySet()) {
-                if (!(mc.level.getEntity(entry.getKey()) instanceof BroomEntity)) {
-                    toRemove.add(entry.getKey());
-                }
-            }
-            for (int id : toRemove) {
-                trails.remove(id);
-            }
-        }
-
         // 客户端先 tickEntities() 采样，再 tickTime() 把世界时间加一。
         // 渲染从上一次采样走向最新采样，尾尖也使用同一条时间线。
         long latestSampleTick = mc.level.getGameTime() - 1L;
         double renderTime = latestSampleTick - 1.0 + partialTick;
-        for (var trail : trails.values()) {
+        for (var trail : TrailManager.getTrails().values()) {
             trail.pruneExpired(renderTime);
             if (trail.size() < 2) continue;
             double tailTime = Math.max(trail.sampleTimeAt(0), renderTime - TrailManager.LIFETIME_TICKS);

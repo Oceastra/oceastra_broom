@@ -1,6 +1,9 @@
 package com.oceastra.oceastra_broom.util;
 
+import com.oceastra.oceastra_broom.entity.BroomEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -81,8 +84,12 @@ public class TrailManager {
         trails.computeIfAbsent(entityId, id -> new Trail()).addPoint(position, sampleTime);
     }
 
-    public static Map<Integer,Trail> getTrails() {
+    public static Map<Integer, Trail> getTrails() {
         return trails;
+    }
+
+    public static void removeMissingBrooms(Level level) {
+        trails.keySet().removeIf(id -> !(level.getEntity(id) instanceof BroomEntity));
     }
 
     public static void removeTrail(int entityId) {
