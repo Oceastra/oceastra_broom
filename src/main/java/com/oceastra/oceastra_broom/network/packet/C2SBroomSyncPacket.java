@@ -7,8 +7,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -30,35 +29,22 @@ public record C2SBroomSyncPacket(int entityId, float zRot, float pendantRoll, fl
     }
 
     public static void handle(final C2SBroomSyncPacket payload, final IPayloadContext context) {
-        context.enqueueWork(()->{
-            Entity entity = context.player().level().getEntity(payload.entityId);
-            if (entity instanceof BroomEntity broom && broom.level() instanceof ServerLevel level) {
-                // 服务端无需插值
-                broom.setZRot(payload.zRot());
-
-                // 把扫帚的额外同步广播给所有在追踪这个扫帚的玩家，客户端自己判断自己是不是操控者
-                PacketDistributor.sendToPlayersTrackingEntity(broom, new S2CBroomSyncPacket(payload.entityId, payload.zRot, payload.pendantPitch, payload.pendantRoll));
-
-                /*
-                ServerPlayer controller = null;
-                if(broom.isVehicle()) {
-                    Entity rider = broom.getControllingPassenger();
-                    if(rider instanceof ServerPlayer) {
-                        controller = (ServerPlayer) rider;
-                    }
-                }
-
-                // 把扫帚的额外同步数据广播给扫帚附近的除了操作者的所有玩家
-
-                PacketDistributor.sendToPlayersNear(level,
-                        controller,
-                        broom.getX(),
-                        broom.getY(),
-                        broom.getZ(),
-                        EXTRA_SYNC_DISTRIBUTE_DISTANCE,
-                        new S2CBroomSyncPacket(payload.entityId, payload.zRot));
-                        */
+        context.enqueueWork(() -> {
+            // 排队期间可能已下车或换乘，执行时以服务端当前的操控关系为准。
+            if (!(context.player() instanceof ServerPlayer player)
+                    || !(player.getVehicle() instanceof BroomEntity broom)
+                    || broom.getId() != payload.entityId()
+                    || broom.getControllingPassenger() != player
+                    || broom.isRemoved() || broom.level() != player.level()) {
+                return;
             }
+            if (!Float.isFinite(payload.zRot()) || !Float.isFinite(payload.pendantPitch()) || !Float.isFinite(payload.pendantRoll())) {
+                return;
+            }
+
+            broom.setZRot(payload.zRot());
+            PacketDistributor.sendToPlayersTrackingEntity(broom, new S2CBroomSyncPacket(
+                    broom.getId(), payload.zRot(), payload.pendantPitch(), payload.pendantRoll()));
         });
     }
 }

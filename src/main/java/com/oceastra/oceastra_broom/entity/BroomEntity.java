@@ -21,15 +21,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -41,7 +37,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -192,6 +187,7 @@ public class BroomEntity extends Entity {
 
     public void setHoverMode(HoverMode mode) {
         entityData.set(DATA_FLOAT_MODE, mode.ordinal());
+        this.upperPlayers = null;
     }
 
     public void setEffectMode(EffectMode mode) {
@@ -574,26 +570,80 @@ public class BroomEntity extends Entity {
         this.clampRotation(entityToUpdate);
     }
 
+    // 脚下的扫帚分两步追到目标，连续收到位置时从当前进度接着走。
+    private static final int SMART_FOLLOW_LERP_TICKS = 2;
     private double lerpX, lerpY, lerpZ;
-    private double lerpXRot, lerpYRot;
+    private float lerpXRot, lerpYRot;
     private int lerpSteps;
+    private boolean awaitingDismountPosition;
+    private boolean absoluteSyncRequested;
+
+    // 服务端追踪器在发包时消费一次请求，同时更新相对移动的发送基准。
+    public boolean consumeAbsoluteSyncRequest() {
+        boolean requested = this.absoluteSyncRequested;
+        this.absoluteSyncRequested = false;
+        return requested;
+    }
+
+    // 原版的移动包可能只带位置或只带旋转，缺少的分量要沿用上一个目标，不能取插值途中的值。
+    @Override
+    public double lerpTargetX() {
+        return this.lerpSteps > 0 ? this.lerpX : this.getX();
+    }
+
+    @Override
+    public double lerpTargetY() {
+        return this.lerpSteps > 0 ? this.lerpY : this.getY();
+    }
+
+    @Override
+    public double lerpTargetZ() {
+        return this.lerpSteps > 0 ? this.lerpZ : this.getZ();
+    }
+
+    @Override
+    public float lerpTargetYRot() {
+        return this.lerpSteps > 0 ? this.lerpYRot : this.getYRot();
+    }
+
+    @Override
+    public float lerpTargetXRot() {
+        return this.lerpSteps > 0 ? this.lerpXRot : this.getXRot();
+    }
 
     @Override // 改自 Boat#lerpTo
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        if (this.awaitingDismountPosition) {
+            // 原骑手的预测位置可能已超前。与下车时的玩家位置校正一起落位，避免脚下平台慢慢回滑。
+            this.awaitingDismountPosition = false;
+            this.lerpSteps = 0;
+            this.moveTo(x, y, z, yRot, xRot);
+            return;
+        }
         this.lerpX = x;
         this.lerpY = y;
         this.lerpZ = z;
         this.lerpYRot = yRot;
         this.lerpXRot = xRot;
-        // Boat#lerpTo 这里是 this.lerpSteps = 10;
         this.lerpSteps = 10;
+    }
 
-        if (this.getHoverMode() == HoverMode.SMART && !this.isVehicle() && this.upperPlayers != null && !this.upperPlayers.isEmpty()) {
-            // 减少智能跟随模式下的lerpSteps 使得延迟感更低
-            // myLerpTo 不需要，因为这个状态下不会有z轴变化
-            this.lerpSteps = 1;
+    @OnlyIn(Dist.CLIENT)
+    private boolean isLocalSmartFollow() {
+        if (this.isVehicle() || this.getHoverMode() != HoverMode.SMART) {
+            return false;
         }
-        // ModMain.LOGGER.info("lerpTo ({}, {}, {})", lerpX, lerpY, lerpZ);
+        // upperPlayers 只在服务端维护。只有脚下的扫帚要快速跟上，远处旁观者仍使用普通插值。
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || player.level() != this.level() || !player.isAlive() || player.isSpectator() || player.isPassenger()) {
+            return false;
+        }
+        // 客户端显示的位置可能已经落后，玩家仍在服务端目标位置的上方。
+        AABB above = this.getAboveSearchBox();
+        AABB playerBox = player.getBoundingBox();
+        return (above.intersects(playerBox)
+                || above.move(this.lerpX - this.getX(), this.lerpY - this.getY(), this.lerpZ - this.getZ()).intersects(playerBox))
+                && this.isAboveGround();
     }
 
     public void myLerpTo(float zRot) {
@@ -610,6 +660,9 @@ public class BroomEntity extends Entity {
             this.syncPacketPositionCodec(this.getX(), this.getY(), this.getZ());
         }
         if (this.lerpSteps > 0) {
+            if (this.lerpSteps > SMART_FOLLOW_LERP_TICKS && this.level().isClientSide && this.isLocalSmartFollow()) {
+                this.lerpSteps = SMART_FOLLOW_LERP_TICKS;
+            }
             this.lerpPositionAndRotationStep(this.lerpSteps, this.lerpX, this.lerpY, this.lerpZ, this.lerpYRot, this.lerpXRot);
             --this.lerpSteps;
         }
@@ -642,18 +695,16 @@ public class BroomEntity extends Entity {
         if (this.level().isClientSide) {
             this.clientOnAddPassenger(passenger);
         }
-        // 为了同步，这两项必须放到服务端，客户端可以放可以不放，就不用多判断了
         if (passenger instanceof Player) {
             // 不强制覆盖 EffectMode——让用户在 GUI 里设置的模式保持持久
             this.setParticleVolume(PARTICLE_SLOW);
-            // 用于保证hover_always模式只在下车后一段时间内同步
-            this.hover_always_sync_start_tick = -1;
         }
     }
 
     @OnlyIn(Dist.CLIENT)
     private void clientOnAddPassenger(Entity passenger) {
         if (passenger instanceof LocalPlayer localPlayer) {
+            this.awaitingDismountPosition = false;
 
             // 当本地玩家骑上来时播放音乐
             Minecraft.getInstance().getSoundManager().play(new FlyingSoundInstance(localPlayer));
@@ -664,6 +715,12 @@ public class BroomEntity extends Entity {
     public void removePassenger(@NotNull Entity passenger) {
         super.removePassenger(passenger);
         if (!this.isVehicle()) {
+            if (this.level().isClientSide) {
+                this.awaitingDismountPosition = passenger instanceof Player player && player.isLocalPlayer();
+            } else {
+                this.upperPlayers = null;
+                this.absoluteSyncRequested = true;
+            }
             this.onRiderOff();
         }
     }
@@ -744,6 +801,9 @@ public class BroomEntity extends Entity {
         this.deltaZRot = 0d;
         this.pendantPitch = 0f;
         this.pendantRoll = 0f;
+        // 保留还没走完的位置和朝向，避免旧的俯仰和侧倾在下车后又被插值写回。
+        this.lerpXRot = 0f;
+        this.myLerpSteps = 0;
         this.setXRot(0f);
         this.setZRot(0f);
         this.setParticleVolume(0);
@@ -843,7 +903,11 @@ public class BroomEntity extends Entity {
 
         // 粒子 (独立于拖尾)
         if (particles && this.getParticleVolume() > 0) {
-            double horizontalSpeed = this.getDeltaMovement().horizontalDistance();
+            // 旁观端只插值坐标，物理速度为零。用本 tick 的实际位移驱动粒子，不回写实体速度。
+            Vec3 movement = this.isControlledByLocalInstance()
+                    ? this.getDeltaMovement()
+                    : this.position().subtract(this.xo, this.yo, this.zo);
+            double horizontalSpeed = movement.horizontalDistance();
             // 如果水平速度几乎没有则不生成粒子
             if (horizontalSpeed < EPSILON) {
                 return;
@@ -855,10 +919,7 @@ public class BroomEntity extends Entity {
             if (this.tickCount % addInterval == 0) {
                 double yaw = Math.toRadians(getYRot());
                 Vec3 tailPos = position().add(1.5 * Math.sin(yaw), 0.0, -1.5 * Math.cos(yaw));
-                double factor = 0d; // 暂时关闭径向速度
                 Vec3 n = tailPos.subtract(this.position()).normalize();
-                Vec3 speed = n.scale(factor).add(this.getDeltaMovement());
-                //speed = Vec3.ZERO; // 暂时关闭跟随
                 // 粒子以 tailPos 为圆心，在垂直于 n 的平面上旋转
                 Vec3 up = new Vec3(0, 1, 0);
                 if (Math.abs(n.dot(up)) > 0.99) {
@@ -874,7 +935,7 @@ public class BroomEntity extends Entity {
                 double py = tailPos.y + u.y * cos + v.y * sin;
                 double pz = tailPos.z + u.z * cos + v.z * sin;
                 StarParticleOptions options = new StarParticleOptions(3f, 0.15f);
-                this.level().addParticle(options, px, py, pz, speed.x, speed.y, speed.z);
+                this.level().addParticle(options, px, py, pz, movement.x, movement.y, movement.z);
             }
         }
     }
@@ -898,13 +959,6 @@ public class BroomEntity extends Entity {
     // 扫帚上方玩家的缓存
     private List<Player> upperPlayers = null;
 
-
-    // 永久悬停模式开始同步的帧，-1表示没开始过，每次其上扫帚就把它置为-1
-    // floating 是服务端专用函数，所以addPassenger要确保把服务端的这个变量置为-1
-    private int hover_always_sync_start_tick = -1;
-    // 永久悬停模式刚下车后同步持续多少帧，这个时间之后不再进行同步
-    private static final int HOVER_ALWAYS_SYNC_LAST = 44;
-
     private void floating() {
         // 为服务端专用控制扫帚悬浮的方法
         if (this.level().isClientSide) {
@@ -915,33 +969,12 @@ public class BroomEntity extends Entity {
             case NEVER -> {
                 this.falling();
             }
-            // 看起来简单，实则有点麻烦的模式
-            case ALWAYS -> {
-                // 麻烦原因：
-                // 由于脱离以后保持不动，无法触发原版的自动同步机制，
-                // 如果离开扫帚的时候扫帚还有一些速度，会导致附近玩家客户端的扫帚位置和服务端一直得不到同步
-                // 需要手动同步，但同步完成以后最好是不要继续同步了
-                // 这里采用刚脱离以后连续n帧使用SMART一样的方式同步，n帧以后不再同步
-                // 刚脱离或者还在同步持续时间内
-                if (this.hover_always_sync_start_tick == -1 || this.tickCount - this.hover_always_sync_start_tick < HOVER_ALWAYS_SYNC_LAST) {
-                    if (this.hover_always_sync_start_tick == -1) this.hover_always_sync_start_tick = this.tickCount;
-                    // 进行同步, 依旧间隔几帧
-                    int checkInterval = ClientConfigHolder.getCheckInterval();
-                    if (this.tickCount % checkInterval == 0) {
-                        if (this.level() instanceof ServerLevel serverLevel) {
-                            // 抄的PackageDistributor.sendToPlayersTrackingEntity()内部
-                            // 因为ClientboundTeleportEntityPacket存在一个奇怪的类型转换警告
-                            // PacketDistributor.sendToPlayersTrackingEntity((Entity) this, (CustomPacketPayload) new ClientboundTeleportEntityPacket(this));
-                            ServerChunkCache chunkCache = serverLevel.getChunkSource();
-                            // 这个是原版强制更新同步基准和位置的包
-                            chunkCache.broadcast(this, new ClientboundTeleportEntityPacket(this));
-                        }
-                    }
-                }
-            }
+            // 下车时由追踪器对齐一次位置，悬停期间无需反复发传送包。
+            case ALWAYS -> this.setDeltaMovement(Vec3.ZERO);
             case SMART -> {
                 // 如果距离地面只有一格则自然下落
                 if (!this.isAboveGround()) {
+                    this.upperPlayers = null;
                     falling();
                     return;
                 }
@@ -952,12 +985,11 @@ public class BroomEntity extends Entity {
                 }
                 // 使用缓存前先剔除掉无效的
                 this.upperPlayers.removeIf(p -> !p.isAlive() || !this.isPlayerAbove(p)); // 自定义快速检测
-                // 每隔 CHECK_INTERVAL 帧强制同步位置
-                // 不然会由于微量的Y坐标不同步而导致卡脚下碰撞箱
-                if (this.tickCount % checkInterval == 0) {
+                // 脚下碰撞需要精确的 Y。让追踪器统一校正，不能单独改某个客户端的解码基准。
+                if (this.tickCount % checkInterval == 0 && !this.upperPlayers.isEmpty()) {
+                    this.absoluteSyncRequested = true;
                     for (Player player : this.upperPlayers) {
                         if (player instanceof ServerPlayer serverPlayer) {
-                            serverPlayer.connection.send(new ClientboundTeleportEntityPacket(this));
                             if (serverPlayer.getBoundingBox().minY < this.getBoundingBox().maxY) {
                                 // 给玩家补偿一些高度使得不卡碰撞箱
                                 serverPlayer.setPos(
@@ -979,6 +1011,10 @@ public class BroomEntity extends Entity {
                         double speedZ = (player.getZ() - this.getZ()) * FLOAT_FOLLOW_FACTOR;
                         double speedX = (player.getX() - this.getX()) * FLOAT_FOLLOW_FACTOR;
                         this.setDeltaMovement(speedX, 0d, speedZ);
+                        // 持续跟随时每 tick 检查位移，避免两步插值走完后停住等包。
+                        if (Math.abs(speedX) >= EPSILON || Math.abs(speedZ) >= EPSILON) {
+                            this.hasImpulse = true;
+                        }
                     }
                     // else {} 如果扫帚上面的玩家数量超过1个则依旧悬停不动
                 }
