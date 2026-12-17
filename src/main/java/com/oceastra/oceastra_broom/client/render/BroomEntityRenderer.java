@@ -3,7 +3,6 @@ package com.oceastra.oceastra_broom.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import com.oceastra.oceastra_broom.ClientConfigHolder;
 import com.oceastra.oceastra_broom.ModItems;
 import com.oceastra.oceastra_broom.ModMain;
 import com.oceastra.oceastra_broom.entity.BroomEntity;
@@ -19,6 +18,15 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
 public class BroomEntityRenderer extends EntityRenderer<BroomEntity> {
+    static final ResourceLocation BROOM_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "textures/entity/broom.png");
+    private static final ResourceLocation MARISA_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "textures/entity/marisa.png");
+    private static final ResourceLocation LANTERN_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "textures/entity/lantern.png");
+    private static final ResourceLocation SOUL_LANTERN_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "textures/entity/soul_lantern.png");
+
     private final BroomEntityModel<BroomEntity> model;
     private final MarisaPendantModel<BroomEntity> marisaPendant;
     private final LanternPendantModel<BroomEntity> lanternPendant;
@@ -33,7 +41,6 @@ public class BroomEntityRenderer extends EntityRenderer<BroomEntity> {
     @Override
     public void render(@NotNull BroomEntity entity, float entityYaw, float partialTicks, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight) {
-        // 你的实体的具体渲染
         poseStack.pushPose();
         // 记住初始旋转中心在 《实体碰撞箱的底部中心》
 
@@ -49,9 +56,6 @@ public class BroomEntityRenderer extends EntityRenderer<BroomEntity> {
         // 上下浮动
         double swing = Mth.lerp(partialTicks, entity.swingOffsetO, entity.swingOffset);
         poseStack.translate(0d, swing, 0d);
-
-        // 插值渲染侧倾，leanAngle0应当是上一物理帧的侧倾角，getLeanAngle()应当是这一物理帧的侧倾角
-        // Mth.lerp(partialTicks, entity.leanAngle0, entity.getLeanAngle());
 
         // 渲染blockbench模型
         VertexConsumer vertexConsumer = bufferSource.getBuffer(
@@ -83,24 +87,15 @@ public class BroomEntityRenderer extends EntityRenderer<BroomEntity> {
             // 与前面的ty对应
             poseStack.translate(0, -ty, 0);
 
-            if(pendant.is(ModItems.MARISA_PENDANT_ITEM)) {
+            if (pendant.is(ModItems.MARISA_PENDANT_ITEM)) {
                 // 渲染魔理沙挂件
-                VertexConsumer pendaVertexConsumer = bufferSource.getBuffer(
-                        this.marisaPendant.renderType(ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "textures/entity/marisa.png"))
-                );
-                this.marisaPendant.renderToBuffer(poseStack, pendaVertexConsumer, packedLight, OverlayTexture.NO_OVERLAY, -1);
-            } else if(pendant.is(Items.LANTERN)) {
-                // 渲染灯笼挂件
-                VertexConsumer pendaVertexConsumer = bufferSource.getBuffer(
-                        this.lanternPendant.renderType(ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "textures/entity/lantern.png"))
-                );
-                this.lanternPendant.renderToBuffer(poseStack, pendaVertexConsumer, packedLight, OverlayTexture.NO_OVERLAY, -1);
-            } else if(pendant.is(Items.SOUL_LANTERN)) {
-                // 渲染灵魂灯笼
-                VertexConsumer pendaVertexConsumer = bufferSource.getBuffer(
-                        this.lanternPendant.renderType(ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "textures/entity/soul_lantern.png"))
-                );
-                this.lanternPendant.renderToBuffer(poseStack, pendaVertexConsumer, packedLight, OverlayTexture.NO_OVERLAY, -1);
+                VertexConsumer vertices = bufferSource.getBuffer(this.marisaPendant.renderType(MARISA_TEXTURE));
+                this.marisaPendant.renderToBuffer(poseStack, vertices, packedLight, OverlayTexture.NO_OVERLAY, -1);
+            } else if (pendant.is(Items.LANTERN) || pendant.is(Items.SOUL_LANTERN)) {
+                // 普通灯笼和灵魂灯笼共用同一个挂件模型
+                ResourceLocation texture = pendant.is(Items.LANTERN) ? LANTERN_TEXTURE : SOUL_LANTERN_TEXTURE;
+                VertexConsumer vertices = bufferSource.getBuffer(this.lanternPendant.renderType(texture));
+                this.lanternPendant.renderToBuffer(poseStack, vertices, packedLight, OverlayTexture.NO_OVERLAY, -1);
             }
             poseStack.popPose();
         }
@@ -116,6 +111,6 @@ public class BroomEntityRenderer extends EntityRenderer<BroomEntity> {
 
     @Override
     public @NotNull ResourceLocation getTextureLocation(@NotNull BroomEntity entity) {
-        return ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "textures/entity/broom.png");
+        return BROOM_TEXTURE;
     }
 }

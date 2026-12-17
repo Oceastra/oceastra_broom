@@ -22,6 +22,6 @@ public class LockedSlot extends Slot {
 
     @Override
     public boolean isActive() {
-        return true;   // 可选：让槽位变灰不可见
+        return true;   // 锁定后仍显示槽位
     }
 }

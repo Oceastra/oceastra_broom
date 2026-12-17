@@ -9,6 +9,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -19,12 +20,16 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.stats.Stats;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Arrays;
 import java.util.UUID;
 
 public class BroomItem extends Item {
+    private static final String KEY_BROOM_UUID = "BroomUUID";
+    private static final String KEY_SIT_MODE = "SitMode";
+    private static final String KEY_HOVER_MODE = "HoverMode";
+    private static final String KEY_EFFECT_MODE = "EffectMode";
 
     public BroomItem(Item.Properties properties) {
         super(properties);
@@ -34,67 +39,52 @@ public class BroomItem extends Item {
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
 
         // 尝试获取 DataComponent 的 "BroomUUID"
-        if (tag.contains("BroomUUID")) {
-            return tag.getUUID("BroomUUID");
-        }
-        else {
-            return null;
-        }
+        return tag.contains(KEY_BROOM_UUID) ? tag.getUUID(KEY_BROOM_UUID) : null;
     }
 
     public static void setBroomUUID(ItemStack stack, UUID uuid) {
         // 获取 CustomData 组件中的 DataComponent 副本
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
 
-        tag.putUUID("BroomUUID", uuid);
+        tag.putUUID(KEY_BROOM_UUID, uuid);
         // 将修改后的 DataComponent 写回物品堆
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
 
-    public static BroomEntity.SitMode getBroomSitMode(ItemStack stack) {
+    // 缺少字段时传给 fromId 一个无效序号，避免把未设置的模式当作第 0 项。
+    private static int readModeId(ItemStack stack, String key) {
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        return tag.contains(key) ? tag.getInt(key) : -1;
+    }
 
-        // 尝试获取 DataComponent 的 "SitMode"
-        if(tag.contains("SitMode")) {
-            int index = tag.getInt("SitMode");
-            BroomEntity.SitMode[] modes = BroomEntity.SitMode.values();
-            if(index >= 0 && index < modes.length) {
-                return modes[index];
-            }
-        }
-        return BroomEntity.DEFAULT_CONTROL_MODE;
+    private static void writeMode(ItemStack stack, String key, Enum<?> mode) {
+        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        tag.putInt(key, mode.ordinal());
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    public static BroomEntity.SitMode getBroomSitMode(ItemStack stack) {
+        return BroomEntity.SitMode.fromId(readModeId(stack, KEY_SIT_MODE));
+    }
+
+    public static void setBroomSitMode(ItemStack stack, BroomEntity.SitMode mode) {
+        writeMode(stack, KEY_SIT_MODE, mode);
     }
 
     public static BroomEntity.HoverMode getBroomHoverMode(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        return BroomEntity.HoverMode.fromId(readModeId(stack, KEY_HOVER_MODE));
+    }
 
-        // 尝试获取 DataComponent 的 "HoverMode"
-        if(tag.contains("HoverMode")) {
-            int index = tag.getInt("HoverMode");
-            BroomEntity.HoverMode[] modes = BroomEntity.HoverMode.values();
-            if(index >= 0 && index < modes.length) {
-                return modes[index];
-            }
-        }
-        return BroomEntity.DEFAULT_FLOAT_MODE;
+    public static void setBroomHoverMode(ItemStack stack, BroomEntity.HoverMode mode) {
+        writeMode(stack, KEY_HOVER_MODE, mode);
     }
 
     public static BroomEntity.EffectMode getBroomEffectMode(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        if (tag.contains("EffectMode")) {
-            int index = tag.getInt("EffectMode");
-            BroomEntity.EffectMode[] modes = BroomEntity.EffectMode.values();
-            if (index >= 0 && index < modes.length) {
-                return modes[index];
-            }
-        }
-        return BroomEntity.DEFAULT_EFFECT_MODE;
+        return BroomEntity.EffectMode.fromId(readModeId(stack, KEY_EFFECT_MODE));
     }
 
     public static void setBroomEffectMode(ItemStack stack, BroomEntity.EffectMode mode) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        tag.putInt("EffectMode", mode.ordinal());
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        writeMode(stack, KEY_EFFECT_MODE, mode);
     }
 
     public static float getBroomYRot(ItemStack stack) {
@@ -106,32 +96,20 @@ public class BroomItem extends Item {
         return yRot;
     }
 
-    public static void setBroomSitMode(ItemStack stack, BroomEntity.SitMode mode) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        tag.putInt("SitMode", mode.ordinal());
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-    }
-
-    public static void setBroomHoverMode(ItemStack stack, BroomEntity.HoverMode mode) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        tag.putInt("HoverMode", mode.ordinal());
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-    }
-
     public static void setBroomYRot(ItemStack stack, float yRot) {
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         tag.putFloat("YRot", yRot);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
 
-    // === 容器物品存取（数组形式，扩容只需传入更大的数组） ===
+    // === 容器物品存取（数组形式） ===
     private static final String KEY_CONTAINER_ITEMS = "ContainerItems";
 
-    /** 读取容器物品（按 Slot 索引还原到对应位置，返回固定 BroomMenu.CONTAINER_SIZE 数组） */
+    /** 读取容器物品，按 Slot 索引还原到对应位置。 */
     public static ItemStack[] getBroomContainerItems(RegistryAccess registryAccess, ItemStack stack) {
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        ItemStack[] items = new ItemStack[3]; // 与 BroomMenu.CONTAINER_SIZE 一致
-        java.util.Arrays.fill(items, ItemStack.EMPTY);
+        ItemStack[] items = new ItemStack[3]; // 物品数据读取 3 个槽位，当前菜单只开放第 1 个
+        Arrays.fill(items, ItemStack.EMPTY);
         if (tag.contains(KEY_CONTAINER_ITEMS, Tag.TAG_LIST)) {
             ListTag list = tag.getList(KEY_CONTAINER_ITEMS, Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
@@ -184,18 +162,6 @@ public class BroomItem extends Item {
             }
             return InteractionResultHolder.success(stack);
         }
-        /*
-        // 检查玩家前方是否有实体阻挡
-        Vec3 lookAngle = player.getLookAngle();
-        AABB checkArea = player.getBoundingBox()
-                .expandTowards(lookAngle.scale(5.0))
-                .inflate(1.0);
-        List<Entity> entities = level.getEntities(player, checkArea,
-                EntitySelector.NO_SPECTATORS.and(Entity::canBeCollidedWith));
-        if (!entities.isEmpty()) {
-            return InteractionResultHolder.pass(stack);
-        }
-        */
 
         if(level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
             // 生成扫帚实体

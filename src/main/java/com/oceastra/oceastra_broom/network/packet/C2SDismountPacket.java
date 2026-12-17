@@ -10,7 +10,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -43,7 +42,8 @@ public record C2SDismountPacket(double speedX, double speedY, double speedZ) imp
                         // 只有不启用悬浮模式才保留惯性
                         broom.setDeltaMovement(payload.speedX, payload.speedY, payload.speedZ);
                     }
-                    PacketDistributor.sendToPlayersTrackingEntity(broom, new S2CBroomSyncPacket(broom.getId(), broom.getZRot(), broom.pendantPitch, broom.pendantRoll));
+                    PacketDistributor.sendToPlayersTrackingEntity(broom, new S2CBroomSyncPacket(
+                            broom.getId(), broom.getZRot(), broom.pendantPitch, broom.pendantRoll));
                 }
             }
         });

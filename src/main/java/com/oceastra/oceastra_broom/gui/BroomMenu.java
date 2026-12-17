@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class BroomMenu extends AbstractContainerMenu {
 
-    /** 容器槽位数量 —— 当前仅保留 1 个挂件槽，扩容只需修改此值 */
+    /** 容器槽位数量 —— 当前仅保留 1 个挂件槽，扩容时需同步检查实体和物品的读写。 */
     public static final int CONTAINER_SIZE = 1;
 
     private final Container container;
@@ -83,7 +83,6 @@ public class BroomMenu extends AbstractContainerMenu {
         container.startOpen(playerInventory.player);
 
         // === UniqueSlot 容器槽位（当前仅 1 个挂件槽） ===
-        // 如需更多槽位：增大 CONTAINER_SIZE，并在下方添加 case
         for (int i = 0; i < CONTAINER_SIZE; i++) {
             this.addSlot(new UniqueSlot(container, i, 35, 54 + i * 18, BROOM_PENDANT_TAG));
         }

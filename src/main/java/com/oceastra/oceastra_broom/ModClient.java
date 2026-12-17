@@ -11,7 +11,6 @@ import com.oceastra.oceastra_broom.compat.lambdynlights.LambDynLightsCompat;
 import com.oceastra.oceastra_broom.entity.BroomEntity;
 import com.oceastra.oceastra_broom.gui.BroomScreen;
 import com.oceastra.oceastra_broom.util.TrailManager;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -28,24 +27,15 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 
 import java.io.IOException;
 
-// This class will not load on dedicated servers. Accessing client side code from here is safe.
 @Mod(value = ModMain.MODID, dist = Dist.CLIENT)
-// You can use EventBusSubscriber to automatically register all static methods in the class annotated with @SubscribeEvent
 @EventBusSubscriber(modid = ModMain.MODID, value = Dist.CLIENT)
 public class ModClient {
     public ModClient(ModContainer container) {
-        // Allows NeoForge to create a config screen for this mod's configs.
-        // The config screen is accessed by going to the Mods screen > clicking on your mod > clicking on config.
-        // Do not forget to add translations for your config options to the en_us.json file.
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
     }
 
     @SubscribeEvent
     static void onClientSetup(FMLClientSetupEvent event) {
-        // Some client setup code
-        ModMain.LOGGER.info("HELLO FROM CLIENT SETUP");
-        ModMain.LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
-
         // 条件兼容：LambDynamicLights 动态光源
         event.enqueueWork(LambDynLightsCompat::init);
     }

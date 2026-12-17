@@ -1,7 +1,5 @@
 package com.oceastra.oceastra_broom.client.particle;
 
-// ColoredParticle.java
-
 import com.oceastra.oceastra_broom.entity.BroomEntity;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
@@ -10,8 +8,6 @@ import net.minecraft.client.renderer.LightTexture;
 public class StarParticle extends TextureSheetParticle {
 
     private final SpriteSet spriteSet;
-
-    //private final float baseR, baseG, baseB;   // 原始颜色分量
 
     private final float baseSize;
 
@@ -25,7 +21,7 @@ public class StarParticle extends TextureSheetParticle {
         this.xd = xSpeed;
         this.yd = ySpeed;
         this.zd = zSpeed;
-        this.lifetime = 10;                   // 存活 1 秒
+        this.lifetime = 10;                   // 存活 10 tick，正常为半秒
         this.baseSize = options.scale();
         this.quadSize = 0f;
         this.rotSpeed = (float) Math.toRadians(options.dRot());
@@ -34,7 +30,7 @@ public class StarParticle extends TextureSheetParticle {
 
     @Override
     public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT; // 或 PARTICLE_SHEET_OPAQUE
+        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
 
     @Override
@@ -53,8 +49,6 @@ public class StarParticle extends TextureSheetParticle {
         }
 
         this.roll += this.rotSpeed;
-
-        // 如果有精灵动画才调用 setSpriteFromAge，否则删掉
     }
 
     @Override

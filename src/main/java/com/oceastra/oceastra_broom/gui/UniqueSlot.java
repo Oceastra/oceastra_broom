@@ -10,8 +10,8 @@ import org.jetbrains.annotations.NotNull;
 import javax.annotation.Nullable;
 
 /**
- * 限制槽位——只能放入匹配指定 {@link TagKey} 或指定 {@link Item} 的物品。
- * 两者都传入 null 时不做限制。
+ * 限制槽位——只能放入匹配指定 {@link TagKey} 的物品。
+ * 标签传入 null 时不做限制。
  */
 public class UniqueSlot extends Slot {
     private final TagKey<Item> allowedTag;

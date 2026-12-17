@@ -1,6 +1,5 @@
 package com.oceastra.oceastra_broom.client.particle;
 
-// ColoredParticleProvider.java
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;

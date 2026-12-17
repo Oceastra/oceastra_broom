@@ -19,7 +19,7 @@ public record S2CBroomSyncPacket(int entityId, float zRot, float pendantPitch, f
             ByteBufCodecs.FLOAT, S2CBroomSyncPacket::zRot,
             ByteBufCodecs.FLOAT, S2CBroomSyncPacket::pendantPitch,
             ByteBufCodecs.FLOAT, S2CBroomSyncPacket::pendantRoll,
-            S2CBroomSyncPacket::new                                 // 构造方法引用
+            S2CBroomSyncPacket::new
     );
 
     @Override
@@ -32,10 +32,10 @@ public record S2CBroomSyncPacket(int entityId, float zRot, float pendantPitch, f
             Entity entity = context.player().level().getEntity(payload.entityId);
             if (entity instanceof BroomEntity broom) {
                 // 丢弃自己发给自己的包
-                if(broom.isControlledByLocalInstance()) {
+                if (broom.isControlledByLocalInstance()) {
                     return;
                 }
-                broom.myLerpTo(payload.zRot());
+                broom.lerpRollTo(payload.zRot());
                 broom.pendantPitch = payload.pendantPitch;
                 broom.pendantRoll = payload.pendantRoll;
             }

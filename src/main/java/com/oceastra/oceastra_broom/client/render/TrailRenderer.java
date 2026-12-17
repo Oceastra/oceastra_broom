@@ -3,7 +3,6 @@ package com.oceastra.oceastra_broom.client.render;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
-import com.mojang.logging.LogUtils;
 import com.oceastra.oceastra_broom.ModMain;
 import com.oceastra.oceastra_broom.ModShaders;
 import com.oceastra.oceastra_broom.entity.BroomEntity;
@@ -33,9 +32,7 @@ public class TrailRenderer {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        // 只关心 RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS
         // 拖尾是半透明的，必须在所有不透明物体和半透明方块之后渲染，才能正确混合透明度（否则会被方块遮挡）
-        //if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -54,22 +51,12 @@ public class TrailRenderer {
         // 在 Minecraft 中，很多物体是不透明的，所以默认混合是关闭的。只有渲染半透明物体（水、玻璃、粒子、拖尾）时才需要打开混合。
         RenderSystem.enableBlend();
         // 据设定的混合函数，把即将绘制的像素颜色（源颜色）和已经存在于帧缓冲中的像素颜色（目标颜色）按规则混合，否则半透明物体会变成完全遮挡后面的东西。
-        //RenderSystem.defaultBlendFunc();
         // 加法混合，更亮
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
         // 禁止深度写入，防止完全掩盖云和粒子效果等
         RenderSystem.depthMask(false);
 
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
-
-        /* AI生成的乱七八糟的没用到的代码
-        // 设置 time 和 alpha uniform（使用游戏时间实现呼吸）
-        //float time = (mc.level.getGameTime() + partialTick) * 0.05f;
-        //float alpha = 1.0f; // 可改为正弦波呼吸
-        // 给GPU的shader程序传递数据 对应magic_trail.fsh中的uniform变量
-        //shader.safeGetUniform("Time").set(0);
-        //shader.safeGetUniform("TrailAlpha").set(alpha);
-         */
 
         var trails = TrailManager.getTrails();
 
@@ -117,12 +104,6 @@ public class TrailRenderer {
                 // 计算垂直于前进方向和平面的左右偏移向量
                 // 用曲线上相邻截面估算切线，两端采用单侧差分。
                 Vec3 forward = after.subtract(before).normalize();
-                // Vector3f camLook3f = camera.getLookVector();
-
-                // Vec3 camLook = new Vec3(camLook3f.x, camLook3f.y, camLook3f.z);
-                // Vec3 up = new Vec3(0, 1, 0);
-                // Vec3 rightUp = forward.cross(up).normalize();
-
                 Vec3 cross = forward.cross(camPos.subtract(point));
 
                 /*

@@ -2,10 +2,7 @@ package com.oceastra.oceastra_broom.item;
 
 import com.oceastra.oceastra_broom.ModItems;
 import com.oceastra.oceastra_broom.entity.BroomEntity;
-import com.oceastra.oceastra_broom.network.packet.C2SBroomActionPacket;
 import com.oceastra.oceastra_broom.util.ModUtils;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,11 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -36,18 +30,11 @@ public class BellItem extends Item {
     }
 
     public static void setBroomUUID(ItemStack stack, UUID uuid) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        tag.putUUID("BroomUUID", uuid);
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        BroomItem.setBroomUUID(stack, uuid);
     }
 
     public static UUID getBroomUUID(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        if (tag.contains("BroomUUID")) {
-            return tag.getUUID("BroomUUID");
-        } else {
-            return null;
-        }
+        return BroomItem.getBroomUUID(stack);
     }
 
     @Override

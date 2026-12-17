@@ -34,6 +34,9 @@ public class ModKeys {
     // 使用InputEvent.Key可以避免轮询，只在有键盘输入的时候被调用，但可能会导致手柄玩家无法操控
     @SubscribeEvent
     public static void onKeyInput(final InputEvent.Key event) {
+        // 暂时用不到松开按键的包，只在按下时处理。
+        if (event.getAction() != GLFW.GLFW_PRESS) return;
+
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) return;
@@ -44,77 +47,38 @@ public class ModKeys {
         // 玩家死亡、睡觉、旁观者不响应操作
         if (player.isDeadOrDying() || player.isSleeping() || player.isSpectator()) return;
 
-        if (event.getKey() == keyDismount.getKey().getValue()) {
+        // 保留独立判断，同一个键可以绑定多个操作。
+        int key = event.getKey();
+        if (key == keyDismount.getKey().getValue() && player.getVehicle() instanceof BroomEntity broom) {
+            var movement = broom.getDeltaMovement();
+            PacketDistributor.sendToServer(new C2SDismountPacket(movement.x(), movement.y(), movement.z()));
+        }
+        if (key == keyMenu.getKey().getValue()) {
             // 这里也可以多判断一下是否骑乘扫帚，减少数据包
-            if (event.getAction() == GLFW.GLFW_PRESS) {
-                if (player.getVehicle() instanceof BroomEntity broom) {
-                    PacketDistributor.sendToServer(new C2SDismountPacket(broom.getDeltaMovement().x(), broom.getDeltaMovement().y(), broom.getDeltaMovement().z()));
-                }
-            }
-            /* 暂时用不到松开按键的包
-            else if(event.getAction() == GLFW.GLFW_RELEASE) {
-                PacketDistributor.sendToServer(C2SModKeyPacket.pack(new ModKeyEvent(ModKeyEvent.Type.DISMOUNT, false)));
-            }*/
+            var menu = new C2SModKeyPacket.ModKeyEvent(C2SModKeyPacket.ModKeyEvent.Type.MENU, true);
+            PacketDistributor.sendToServer(C2SModKeyPacket.pack(menu));
         }
-        if (event.getKey() == keyMenu.getKey().getValue()) {
-            // 这里也可以多判断一下是否骑乘扫帚，减少数据包
-            if (event.getAction() == GLFW.GLFW_PRESS) {
-                PacketDistributor.sendToServer(C2SModKeyPacket.pack(new C2SModKeyPacket.ModKeyEvent(C2SModKeyPacket.ModKeyEvent.Type.MENU, true)));
-            }
+        if (key == keyBroomAction.getKey().getValue()) {
+            PacketDistributor.sendToServer(new C2SBroomActionPacket());
         }
-        if (event.getKey() == keyBroomAction.getKey().getValue()) {
-            if (event.getAction() == GLFW.GLFW_PRESS) {
-                PacketDistributor.sendToServer(new C2SBroomActionPacket());
-            }
-        }
-
     }
 
     // 所有可以配置的按键
-    public static final KeyMapping keyDescend = new KeyMapping(
-            // 1. 按键描述的语言化键 (用于在控制界面显示)
-            "key.oceastra_broom.descend",
-            // 2. 冲突上下文 (决定该按键在何时生效，避免冲突)
-            KeyConflictContext.IN_GAME,
-            // 3. 修饰键 (如 SHIFT, CTRL, ALT 或 NONE)
-            KeyModifier.NONE,
-            // 4. 输入类型 (推荐使用跨平台的 KEYSYM)
-            InputConstants.Type.KEYSYM,
-            // 5. 默认按键 (GLFW 键值，这里以 P 键为例)
-            GLFW.GLFW_KEY_LEFT_SHIFT,
-            // 6. 按键分类的语言化键 (在控制界面中显示)
-            "key.categories.oceastra_broom"
-    );
-    public static final KeyMapping keyAscend = new KeyMapping(
-            "key.oceastra_broom.ascend",
-            KeyConflictContext.IN_GAME,
-            KeyModifier.NONE,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_SPACE,
-            "key.categories.oceastra_broom"
-    );
-    public static final KeyMapping keyDismount = new KeyMapping(
-            "key.oceastra_broom.dismount",
-            KeyConflictContext.IN_GAME,
-            KeyModifier.NONE,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_C,
-            "key.categories.oceastra_broom"
-    );
-    public static final KeyMapping keyMenu = new KeyMapping(
-            "key.oceastra_broom.menu",
-            KeyConflictContext.IN_GAME,
-            KeyModifier.NONE,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_V,
-            "key.categories.oceastra_broom"
-    );
-    public static final KeyMapping keyBroomAction = new KeyMapping(
-            "key.oceastra_broom.broom_action",
-            KeyConflictContext.IN_GAME,
-            KeyModifier.NONE,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_R,
-            "key.categories.oceastra_broom"
-    );
+    public static final KeyMapping keyDescend = createKey("descend", GLFW.GLFW_KEY_LEFT_SHIFT);
+    public static final KeyMapping keyAscend = createKey("ascend", GLFW.GLFW_KEY_SPACE);
+    public static final KeyMapping keyDismount = createKey("dismount", GLFW.GLFW_KEY_C);
+    public static final KeyMapping keyMenu = createKey("menu", GLFW.GLFW_KEY_V);
+    public static final KeyMapping keyBroomAction = createKey("broom_action", GLFW.GLFW_KEY_R);
+
+    // 按键描述和分类的语言化键会在控制界面显示。默认按键使用跨平台的 KEYSYM。
+    private static KeyMapping createKey(String name, int defaultKey) {
+        return new KeyMapping(
+                "key." + ModMain.MODID + "." + name,
+                KeyConflictContext.IN_GAME,
+                KeyModifier.NONE,
+                InputConstants.Type.KEYSYM,
+                defaultKey,
+                "key.categories." + ModMain.MODID
+        );
+    }
 }

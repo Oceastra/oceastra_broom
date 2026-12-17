@@ -1,8 +1,6 @@
 package com.oceastra.oceastra_broom.gui;
 
 import com.oceastra.oceastra_broom.ModMain;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
@@ -21,25 +19,8 @@ import java.util.function.Function;
 
 /**
  * 自定义模式切换按钮 —— 泛型化，专为扫帚面板的三个模式按钮设计。
- * <p>
- * <b>背景纹理</b>（三个按钮共用，建议尺寸与按钮相同，例如 80×20）：
- * <pre>
- *   assets/{modid}/textures/widget/broom_mode_button.png           — 空闲态
- *   assets/{modid}/textures/widget/broom_mode_button_hovered.png    — 悬浮态
- *   assets/{modid}/textures/widget/broom_mode_button_disabled.png   — 禁用态
- * </pre>
- * <b>图标纹理</b>（每个枚举值各一张，建议 16×16）：
- * <pre>
- *   assets/{modid}/textures/icon/sit_left.png          — 左侧坐
- *   assets/{modid}/textures/icon/sit_front.png         — 正面跨坐
- *   assets/{modid}/textures/icon/sit_right.png         — 右侧坐
- *   assets/{modid}/textures/icon/hover_never.png       — 悬浮关
- *   assets/{modid}/textures/icon/hover_smart.png       — 智能悬浮
- *   assets/{modid}/textures/icon/effect_all_off.png    — 特效全关
- *   assets/{modid}/textures/icon/effect_particles.png  — 仅粒子
- *   assets/{modid}/textures/icon/effect_trail.png      — 仅拖尾
- *   assets/{modid}/textures/icon/effect_all_on.png     — 特效全开
- * </pre>
+ * <p>三个按钮共用 {@code textures/gui/button/} 下的普通、悬浮和聚焦背景。
+ * 各模式的图标由 {@link BroomScreen} 指定。
  */
 public class BroomModeButton<T extends Enum<T>> extends AbstractWidget {
 
@@ -57,11 +38,14 @@ public class BroomModeButton<T extends Enum<T>> extends AbstractWidget {
     private final Consumer<T> onValueChange;
 
     /**
-     * @param x,y,width,height 按钮在屏幕上的位置和大小
+     * @param x                按钮左上角的屏幕 X 坐标
+     * @param y                按钮左上角的屏幕 Y 坐标
+     * @param width            按钮宽度
+     * @param height           按钮高度
      * @param values           枚举值数组（以供循环）
      * @param currentValue     当前选中的枚举值
-     * @param iconMap          各枚举值 → 图标纹理（建议 16×16 PNG）
-     * @param textProvider     各枚举值 → 显示文本
+     * @param iconMap          各枚举值 → 图标纹理（按按钮尺寸绘制）
+     * @param textProvider     预留显示文本，当前按钮只绘制图标
      * @param tooltipProvider  各枚举值 → 工具提示文本（可用 \n 换行）
      * @param onValueChange    点击循环后的回调
      */
@@ -115,27 +99,11 @@ public class BroomModeButton<T extends Enum<T>> extends AbstractWidget {
         // 假设纹理原始像素 == 按钮尺寸；若不匹配可将最后两个参数改为实际纹理尺寸
         guiGraphics.blit(bgTex, getX(), getY(), 0, 0, width, height, width, height);
 
-
         // ======== 2. 图标 ========
         ResourceLocation icon = iconMap.get(currentValue);
         if (icon != null) {
-            //int iconSize = 32;
-            //int iconX = getX() + (height - iconSize) / 2;
-            //int iconY = getY() + (height - iconSize) / 2;
-            //guiGraphics.blit(icon, iconX, iconY, 0, 0, iconSize, iconSize, iconSize, iconSize);
             guiGraphics.blit(icon, getX(), getY(), 0, 0, width, height, width, height);
         }
-
-        /*
-        // ======== 3. 文本（图标右侧） ========
-        Font font = Minecraft.getInstance().font;
-        Component text = textProvider.apply(currentValue);
-        int textX = getX() + 4 + 2;   // 左边距 + 间距
-        int textY = getY() + (height - font.lineHeight) / 2;
-
-        int textColor = this.isHoveredOrFocused() ? 0xFFFFA0 : 0xFFFFFF;
-        guiGraphics.drawString(font, text, textX, textY, textColor, true);
-        */
     }
 
     @Override

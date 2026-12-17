@@ -1,6 +1,5 @@
 package com.oceastra.oceastra_broom.client.particle;
 
-// ColoredParticleType.java
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.network.RegistryFriendlyByteBuf;
